@@ -20,18 +20,20 @@ const SEARCH={Netflix:'https://www.netflix.com/search?q=','Prime Video':'https:/
 // Sites ajoutés par l'utilisateur : [{ name, host, home, url }], « {titre} » marquant la place du titre dans url.
 // Avec url, le bouton ouvre la recherche du site ; sinon il ouvre le site et copie le titre. Gardés sur l'appareil, jamais dans le code.
 const MAXSITES=5;
-const KNOWN={'netflix.com':'Netflix','primevideo.com':'Prime Video','tv.apple.com':'Apple TV','arte.tv':'Arte','france.tv':'France TV','tf1.fr':'TF1+','m6.fr':'M6+','pluto.tv':'Pluto TV','youtube.com':'YouTube','allocine.fr':'AlloCiné','disneyplus.com':'Disney+','mubi.com':'MUBI','crunchyroll.com':'Crunchyroll','viki.com':'Rakuten Viki','letterboxd.com':'Letterboxd','onf.ca':'ONF','archive.org':'Internet Archive'};
-// Recherche vérifiée sur le site : aucun réglage à faire.
-const READY={'youtube.com':'https://www.youtube.com/results?search_query='};
+const KNOWN={'netflix.com':'Netflix','primevideo.com':'Prime Video','tv.apple.com':'Apple TV','arte.tv':'Arte','france.tv':'France TV','tf1.fr':'TF1+','m6.fr':'M6+','pluto.tv':'Pluto TV','youtube.com':'YouTube','allocine.fr':'AlloCiné','fr.wikipedia.org':'Wikipédia','imdb.com':'IMDb','vimeo.com':'Vimeo','letterboxd.com':'Letterboxd','senscritique.com':'SensCritique','mubi.com':'MUBI','crunchyroll.com':'Crunchyroll','viki.com':'Rakuten Viki','onf.ca':'ONF','archive.org':'Internet Archive','dailymotion.com':'Dailymotion','disneyplus.com':'Disney+'};
+// Adresse de recherche de sites courants : aucun réglage à faire.
+const READY={'youtube.com':'https://www.youtube.com/results?search_query=','allocine.fr':'https://www.allocine.fr/rechercher/?q=','fr.wikipedia.org':'https://fr.wikipedia.org/w/index.php?search=','vimeo.com':'https://vimeo.com/search?q=','letterboxd.com':'https://letterboxd.com/search/',
+ 'imdb.com':'https://www.imdb.com/find/?q=','senscritique.com':'https://www.senscritique.com/search?q=','mubi.com':'https://mubi.com/search/films?query=','crunchyroll.com':'https://www.crunchyroll.com/search?q=','viki.com':'https://www.viki.com/search?q=','onf.ca':'https://www.onf.ca/recherche/?q=','archive.org':'https://archive.org/search?query='};
 const siteOk=x=>x&&typeof x.name==='string'&&/^[a-z0-9.-]+\.[a-z0-9-]*[a-z][a-z0-9-]*$/.test(x.host)&&(!x.url||/^https:\/\/[^/]+\/.*\{titre\}/.test(x.url))&&(!x.home||/^https:\/\/[^/]+$/.test(x.home));
 const sites=()=>{let l=store.get('sites',null);
  if(!l){const o=store.get('site',null);l=[];try{if(o?.url)l=[{name:o.name,host:new URL(o.url).hostname.replace(/^www\./,''),url:o.url}]}catch{}}
- return Array.isArray(l)?l.filter(siteOk).slice(0,MAXSITES):[]};
+ // Un site ajouté avant que sa recherche soit connue en profite aussi.
+ return Array.isArray(l)?l.filter(siteOk).slice(0,MAXSITES).map(x=>x.url||!READY[x.host]?x:{...x,url:READY[x.host]+'{titre}'}):[]};
 function readSite(v){
  v=(v.match(/https?:\/\/\S+/i)||[v])[0].trim();const w=text(v),known=Object.keys(KNOWN).find(h=>text(KNOWN[h])===w);if(known)v=known;
  let u;try{u=new URL(/^[a-z]+:\/\//i.test(v)?v:'https://'+v)}catch{return null}
  const host=u.hostname.replace(/^www\./,'').replace(/^m\.(?=youtube\.com$)/,'');if(!/^https?:$/.test(u.protocol)||u.username||u.password||!siteOk({name:'',host}))return null;
- const name=KNOWN[host]||host,home='https://'+(KNOWN[host]&&!/^(tv|pluto)\./.test(host)?'www.'+host:u.host);
+ const name=KNOWN[host]||host,home='https://'+(KNOWN[host]&&!/^(tv|pluto|fr)\./.test(host)?'www.'+host:u.host);
  const ready=READY[host]||SEARCH[name];if(ready)return{name,host,home,url:ready+'{titre}'};
  // Adresse d'une recherche de « Titanic » : le bouton ouvrira directement la recherche du site.
  const rest=(u.pathname+u.search+u.hash).replace(/([/=](?:%22)?)titanic(?:\+|%20)*(?=$|[/&#?;]|%22)/i,'$1{titre}');
@@ -39,28 +41,6 @@ function readSite(v){
 }
 const siteHome=x=>(x.home||'https://'+x.host)+'/';
 const siteUrl=(x,it)=>x.url?x.url.replaceAll('{titre}',()=>encodeURIComponent(it.title)):siteHome(x);
-// Page exacte d'un titre sur chaque service, par son identifiant TMDB dans Wikidata (base libre, sans clé).
-// [propriété Wikidata, début de l'adresse, type éventuel], par ordre de préférence. Aucune adresse n'est devinée.
-const EXACT={Netflix:[['P1874','https://www.netflix.com/title/']],'Disney+':[['P13902','https://www.disneyplus.com/browse/']],'Apple TV':[['P9586','https://tv.apple.com/fr/movie/','movie'],['P9751','https://tv.apple.com/fr/show/','tv']],
- 'Prime Video':['P14440','P14462','P8055'].map(p=>[p,'https://www.primevideo.com/detail/']),MUBI:[['P7299','https://mubi.com/films/']],Crunchyroll:[['P11330','https://www.crunchyroll.com/series/','tv']],'Rakuten Viki':[['P10344','https://www.viki.com/']],
- AlloCiné:[['P1265','https://www.allocine.fr/film/fichefilm_gen_cfilm=','movie','.html'],['P1267','https://www.allocine.fr/series/ficheserie_gen_cserie=','tv','.html']],Letterboxd:[['P6127','https://letterboxd.com/film/']],ONF:[['P4606','https://www.onf.ca/film/']],'Internet Archive':[['P724','https://archive.org/details/']],
- // YouTube : seulement les vidéos marquées « film complet gratuit », car les autres sont surtout des bandes-annonces.
- YouTube:[['full','https://www.youtube.com/watch?v=']]};
-const exactLinks=new Map();
-const exactUrl=(it,n)=>exactLinks.get(it.id)?.[n]||'';
-async function findExact(it){
- if(!it.tid||exactLinks.has(it.id))return;
- const props=[...new Set(Object.values(EXACT).flat().filter(([p,,t])=>p!=='full'&&(!t||t===it.type)).map(([p])=>p))];
- const q=`SELECT ?i ?p ?v WHERE{?i wdt:${it.type==='tv'?'P4983':'P4947'} "${+it.tid}" . {VALUES(?p ?d){${props.map(p=>`("${p}" wdt:${p})`).join('')}}?i ?d ?v} UNION {?i p:P1651 ?s . ?s ps:P1651 ?v ; pq:P3831 wd:Q133105529 . BIND("full" AS ?p)}}`;
- const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);
- try{
-  const a=await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(q),{signal:c.signal,headers:{Accept:'application/sparql-results+json'}});if(!a.ok)return;
-  const l=(await a.json()).results.bindings,out={};
-  // Deux œuvres pour un même identifiant TMDB : on ne choisit pas au hasard.
-  if(new Set(l.map(b=>b.i.value)).size<2)Object.entries(EXACT).forEach(([n,ps])=>{for(const [p,u,type,end=''] of ps){if(type&&type!==it.type)continue;const b=l.find(b=>b.p.value===p&&/^[\w.\/-]+$/.test(b.v.value)&&!b.v.value.includes('..'));if(b){out[n]=u+b.v.value+end;break}}});
-  exactLinks.set(it.id,out);
- }catch{}finally{clearTimeout(t)}
-}
 const RENAMED={Max:'HBO Max','Apple TV+':'Apple TV'};
 const cleanSubs=a=>{const l=a.map(n=>RENAMED[n]||n);return Object.keys(PLATFORMS).filter(n=>l.includes(n))};
 const MOODS={Chill:['Comédie','Famille','Animation'],'Rire':['Comédie'],Frissons:['Thriller','Horreur','Mystère'],'Émotion':['Drame','Romance'],Aventure:['Action','Aventure','Science-fiction']};
@@ -174,17 +154,16 @@ const LABEL={seen:it=>has(S.seen,it)?'✓ Vu':icon('check')+'Déjà vu',fav:()=>
 const toggler=(name,it,cls='')=>`<button class="btn ${cls} ${has(S[name],it)?'on':''}" aria-pressed="${has(S[name],it)}" data-a="${name}" data-id="${it.id}">${LABEL[name](it)}</button>`;
 const actions=it=>`<button class="btn pri" data-a="watch" data-id="${it.id}">${icon('play')}Voir</button><button class="btn" data-a="cast" data-id="${it.id}">${icon('cast')}Diffuser</button>${toggler('seen',it,'flat')}`;
 // Dans la fiche : liens directs vérifiés pour les services compatibles, et TMDB pour les autres.
-const seeEl=it=>{const shown=ranked(it).filter(o=>o.k!=='rent'&&(exactUrl(it,o.n)||SEARCH[o.n])),serviceLinks=shown.map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(exactUrl(it,o.n)||direct(it,o.n))}" target="_blank" rel="noopener">${icon('play')}${exactUrl(it,o.n)?'Regarder':'Voir'} sur ${esc(o.n)}</a>`);const l=[...serviceLinks];
+const seeEl=it=>{const serviceLinks=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">${icon('play')}Voir sur ${esc(o.n)}</a>`);const l=[...serviceLinks];
  if(!serviceLinks.length||(it.offers||[]).length>serviceLinks.length)l.push(`<button class="btn ${l.length?'':'pri'}" data-a="tmdb" data-id="${it.id}">${l.length?'Voir les autres offres':icon('play')+'Voir'}</button>`);
- // Un site déjà proposé ci-dessus n'est pas répété.
- const my=sites().filter(x=>!shown.some(o=>o.n===x.name));l.push(...my.map(x=>{const e=exactUrl(it,x.name);return `<a class="btn" data-a="go" data-id="${it.id}" ${e||x.url?'':'data-copy="1"'} href="${esc(e||siteUrl(x,it))}" target="_blank" rel="noopener">${icon(e?'play':'search')}${e?'Page exacte sur':x.url?'Chercher sur':'Ouvrir'} ${esc(x.name)}</a>`}));
- if(my.some(x=>!x.url&&!exactUrl(it,x.name)))l.push('<p class="small mut copynote">« Ouvrir » copie aussi le titre : colle-le dans la recherche du site.</p>');return l.join('')};
+ const my=sites();l.push(...my.map(x=>`<a class="btn" data-a="go" data-id="${it.id}" ${x.url?'':'data-copy="1"'} href="${esc(siteUrl(x,it))}" target="_blank" rel="noopener">${icon('search')}${x.url?'Chercher sur':'Ouvrir'} ${esc(x.name)}</a>`));
+ if(my.some(x=>!x.url))l.push('<p class="small mut copynote">« Ouvrir » copie aussi le titre : colle-le dans la recherche du site.</p>');return l.join('')};
 const chipBox=it=>`<div class="chips" data-p="${it.id}">${chips(it)}</div>`;
 const card=x=>{const it=keep(x);return `<article class="card">${posterEl(it)}<b>${esc(it.title)}</b><span class="small mut">${meta(it)}</span>${chipBox(it)}${actions(it)}</article>`};
 const grid=a=>`<div class="grid">${a.map(card).join('')}</div>`;
 const skel=(n,c='')=>Array(n).fill(`<div class="card ${c}"><div class="poster sk"></div><div class="sk line"></div><div class="sk line s"></div></div>`).join('');
 const errBox=(e,a,id='')=>`<div class="err" role="alert"><p>${esc(e.message)}</p><div class="stack"><button class="btn" data-a="${a}" data-id="${id}">Réessayer</button>${e.code===401?'<button class="btn flat" data-a="info">Modifier ma clé</button>':''}</div></div>`;
-const foot=()=>`<footer><p><button data-a="help" class="mut">Chromecast · Installer Tubio / Aide</button></p><p style="margin-top:28px">Pensé pour tes soirées, en France.</p><p>Données TMDB · Disponibilités <a href="https://www.justwatch.com/fr" target="_blank" rel="noopener">JustWatch</a> via TMDB · Pages exactes Wikidata</p><button data-a="info">Informations et installation</button></footer>`;
+const foot=()=>`<footer><p><button data-a="help" class="mut">Chromecast · Installer Tubio / Aide</button></p><p style="margin-top:28px">Pensé pour tes soirées, en France.</p><p>Données TMDB · Disponibilités <a href="https://www.justwatch.com/fr" target="_blank" rel="noopener">JustWatch</a> via TMDB</p><button data-a="info">Informations et installation</button></footer>`;
 const backup='<div class="row"><button class="btn" data-a="export">Exporter</button><button class="btn" data-a="import">Importer</button></div>';
 const saveBox=`<div class="stack"><p class="small mut">Sauvegarde de tes favoris et de ton historique</p>${backup}</div>`;
 const head=()=>`<header><div class="logo">▶</div><h1>Où regarder ?</h1><button class="round" data-a="focus" aria-label="Rechercher">${icon('search')}</button></header>`;
@@ -354,8 +333,7 @@ function modal(html,main='',cls=''){view++;dlg.className=cls;dlg.innerHTML=html+
 const FOCUS='autofocus tabindex="-1"';
 function sheet(it){
  visit(it);
- modal(`<div class="cover">${inert(posterEl(it,it.back||it.poster))}</div><div class="sheet"><h3 ${FOCUS}>${esc(it.title)}</h3><p class="small mut" id="meta">${meta(it)}</p><p>${esc(it.overview||'Pas de résumé en français.')}</p><div id="offers">${offersEl(it)}</div><div class="acts"><div class="see" id="see" data-it="${it.id}">${seeEl(it)}</div>${it.tid?'<button class="btn" data-a="todet" aria-label="Bande-annonce et casting">Bande-annonce</button>':''}</div><div class="acts trio">${toggler('fav',it)}${toggler('seen',it)}<button class="btn" data-a="cast" data-id="${it.id}">${icon('cast')}Diffuser</button></div>${it.type==='tv'?`<div class="acts">${toggler('follow',it)}</div>`:''}<div id="det"></div></div>`,'','fiche');
- findExact(it).then(()=>{const e=$('#see');if(e?.dataset.it===it.id)e.innerHTML=seeEl(it)});
+ modal(`<div class="cover">${inert(posterEl(it,it.back||it.poster))}</div><div class="sheet"><h3 ${FOCUS}>${esc(it.title)}</h3><p class="small mut" id="meta">${meta(it)}</p><p>${esc(it.overview||'Pas de résumé en français.')}</p><div id="offers">${offersEl(it)}</div><div class="acts"><div class="see" id="see">${seeEl(it)}</div>${it.tid?'<button class="btn" data-a="todet" aria-label="Bande-annonce et casting">Bande-annonce</button>':''}</div><div class="acts trio">${toggler('fav',it)}${toggler('seen',it)}<button class="btn" data-a="cast" data-id="${it.id}">${icon('cast')}Diffuser</button></div>${it.type==='tv'?`<div class="acts">${toggler('follow',it)}</div>`:''}<div id="det"></div></div>`,'','fiche');
  if(it.tid)key()?fillSheet(it):$('#det').innerHTML='<h3>Bande-annonce et casting</h3><p class="mut">Ajoute ta clé TMDB pour les afficher.</p><div class="stack"><button class="btn" data-a="info">Ajouter ma clé</button></div>';
 }
 const offersEl=it=>!it.offers?'':it.offers.length?[['sub','Avec abonnement'],['free','Gratuit'],['rent','Location ou achat']].map(([k,l])=>{const o=ranked(it).filter(x=>x.k===k);return o.length?`<p class="small mut">${l}</p><div class="chips">${o.map(x=>chip(x)).join('')}</div>`:''}).join(''):'<p class="small mut">Aucune offre en France pour le moment.</p>';
@@ -461,10 +439,7 @@ document.addEventListener('click',e=>{
   tab(){S.tab=v;S.q='';if(S.redo){S.redo=false;S.reco=null}render();scrollTo(0,0)},type(){S.type=v;render()},focus(){if(!$('#q')){S.tab='explore';render()}$('#q').focus()},
   open(){if(Date.now()-swiped>350)sheet(it)},
   // Un seul service possible : on l'ouvre. Plusieurs, ou offres pas encore connues : la fiche permet de choisir.
-  watch(){if(!it.tid||!key())return info();if(!it.offers)return sheet(it);const l=included(it);if(l.length>1&&l.some(n=>SEARCH[n]||EXACT[n]))return sheet(it);const n=l.length===1&&l[0],u=n&&exactUrl(it,n);
-   // Page exacte pas encore cherchée : la fiche la cherche, puis propose le bon bouton.
-   if(n&&EXACT[n]&&!exactLinks.has(it.id))return sheet(it);
-   if(u||SEARCH[n]){visit(it);window.open(u||direct(it,n),'_blank','noopener')}else A.tmdb()},
+  watch(){if(!it.tid||!key())return info();if(!it.offers)return sheet(it);const l=included(it);if(l.length>1&&l.some(n=>SEARCH[n]))return sheet(it);if(l.length===1&&SEARCH[l[0]]){visit(it);window.open(direct(it,l[0]),'_blank','noopener')}else A.tmdb()},
   tmdb(){if(!it.tid||!key())return info();visit(it);if(it.offers&&!it.offers.length)modal('<p>Aucune offre française trouvée pour ce titre.</p>');else window.open(tmdbPage(it),'_blank','noopener')},
   go(){visit(it);if(el.dataset.copy)navigator.clipboard?.writeText(it.title).catch(()=>{})},
   cast:help,help,info,close(){dlg.close()},
