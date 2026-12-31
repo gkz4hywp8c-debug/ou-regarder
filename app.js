@@ -41,8 +41,11 @@ function readSite(v){
 }
 const siteHome=x=>(x.home||'https://'+x.host)+'/';
 const monflixConfig=()=>store.get('monflix',null);
-const monflixUrl=it=>{const c=monflixConfig();if(!c?.url||!it?.tid)return '';
- return c.url.replaceAll('{id}',encodeURIComponent(String(it.tid))).replaceAll('{type}',encodeURIComponent(it.type)).replaceAll('{titre}',encodeURIComponent(it.title));
+// Lecteurs Monflix individuels : la clé est l'identifiant TMDB du film ou de la série.
+const MONFLIX_READERS={'movie772':'https://mon-flix.com/movie/50fbacca-92b5-4371-b0cf-d422ebf61403'};
+const monflixUrl=it=>{
+ const c=monflixConfig(),saved=c?.readers?.[it?.id];
+ return saved||MONFLIX_READERS[it?.id]||'';
 };
 const siteUrl=(x,it)=>x.url?x.url.replaceAll('{titre}',()=>encodeURIComponent(it.title)):siteHome(x);
 const RENAMED={Max:'HBO Max','Apple TV+':'Apple TV'};
