@@ -10,7 +10,7 @@ body:after{content:"";position:fixed;inset:0;z-index:-1;background:var(--grad)}
 /* Bande lisible sous l'heure si l'application a été installée avec l'ancienne barre transparente */
 body:before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--violet);z-index:6}
 body:has(dialog[open]){overflow:hidden}
-#app{max-width:560px;overflow-x:clip;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 18px calc(var(--nav) + 50px)}
+#app{max-width:560px;overflow-x:clip;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 18px calc(var(--nav) + 24px)}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}a{color:var(--pink)}
 :focus-visible{outline:3px solid var(--violet);outline-offset:2px}[autofocus]:focus,input:focus,select:focus{outline:0}
 h1,h2,h3,.big{font-family:"Baloo 2",Nunito,sans-serif;font-weight:800;line-height:1.1;overflow-wrap:break-word}
@@ -63,10 +63,10 @@ label select,.text{display:block;width:100%;margin-top:5px;height:48px;border-ra
 .err{background:#fff;border-radius:30px;box-shadow:var(--deep);padding:18px 16px 16px;margin:14px 0;text-align:center}.err:before{content:"!";display:grid;place-items:center;width:44px;height:44px;margin:0 auto 8px;border-radius:50%;background:#ffd3e0;color:#8f1242;font:800 26px/1 "Baloo 2",Nunito,sans-serif}.err .btn:first-child{background:var(--pink);color:#fff}
 .keymsg{color:#a3154f;font-weight:800}.keymsg:empty{display:none}
 
-/* Menu : « Pour toi » dans une bulle qui dépasse */
+/* Menu : 4 boutons identiques, l'onglet actif a une pastille rose */
 nav{position:fixed;left:0;right:0;bottom:0;z-index:5;max-width:596px;margin:auto;display:flex;padding:6px 8px calc(env(safe-area-inset-bottom) + 8px);background:#fff;border-radius:34px 34px 0 0;box-shadow:0 -8px 24px #b59be044}
-nav button{flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;font-size:13px;font-weight:800;color:var(--mut);padding-bottom:4px}nav button.on{color:var(--pink)}
-nav button:nth-child(2) svg{width:58px;height:58px;padding:13px;margin-top:-36px;border-radius:50%;border:4px solid #fff;background:var(--violet);color:#fff;box-shadow:0 4px 12px #6d3fd155}nav button.on:nth-child(2) svg{background:var(--pink)}
+nav button{flex:1 1 0;min-width:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;font-weight:800;color:var(--mut)}
+nav svg{width:56px;height:32px;padding:5px 0;border-radius:16px}nav button.on{color:var(--pink)}nav button.on svg{background:var(--pink);color:#fff}
 footer{text-align:center;color:var(--mut);font-size:14px;margin-top:30px}footer p{margin:4px 0}footer button{min-height:46px;color:var(--pink);font-weight:800;font-size:15px}footer button.mut{color:var(--mut)}
 
 /* Pour toi */
@@ -80,7 +80,7 @@ footer{text-align:center;color:var(--mut);font-size:14px;margin-top:30px}footer 
 .genres{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}.genres button{min-height:48px;padding:0 18px;border-radius:30px;background:#fff;box-shadow:var(--soft);font-weight:800}.genres button.on{background:#ffd3e0;color:#8f1242;box-shadow:inset 0 0 0 2px #c2256b}
 .genres.ok button{background:var(--lila);box-shadow:none}.genres.ok button.on{background:var(--violet);color:#fff}
 .who .btn{justify-content:flex-start;min-height:68px;margin:12px 0;border-radius:34px;padding:0 24px;font-size:18px}
-.sticky{position:sticky;bottom:calc(var(--nav) + 32px);z-index:2;display:flex;gap:8px;margin-top:18px;padding:8px;border-radius:36px;background:#fff;box-shadow:var(--deep)}.sticky .btn{box-shadow:none}.sticky .btn:first-child:not(:only-child){flex:0 0 98px;background:var(--lila)}
+.sticky{position:sticky;bottom:calc(var(--nav) + 10px);z-index:2;display:flex;gap:8px;margin-top:18px;padding:8px;border-radius:36px;background:#fff;box-shadow:var(--deep)}.sticky .btn{box-shadow:none}.sticky .btn:first-child:not(:only-child){flex:0 0 98px;background:var(--lila)}
 
 /* Fenêtres */
 dialog{margin:auto;width:min(92vw,520px);max-height:85vh;max-height:85dvh;background:#fff;color:var(--txt);border:0;border-radius:36px;padding:22px 20px;box-shadow:0 20px 60px #3d2a5c55;overscroll-behavior:contain}
