@@ -164,8 +164,8 @@ const actions=it=>`<button class="btn pri" data-a="watch" data-id="${it.id}">${i
 const seeEl=it=>{const serviceLinks=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">${icon('play')}Voir sur ${esc(o.n)}</a>`);const l=[...serviceLinks];
  if(!serviceLinks.length||(it.offers||[]).length>serviceLinks.length)l.push(`<button class="btn ${l.length?'':'pri'}" data-a="tmdb" data-id="${it.id}">${l.length?'Voir les autres offres':icon('play')+'Voir'}</button>`);
  const my=sites();l.push(...my.map(x=>`<a class="btn" data-a="go" data-id="${it.id}" ${x.url?'':'data-copy="1"'} href="${esc(siteUrl(x,it))}" target="_blank" rel="noopener">${icon('search')}${x.url?'Chercher sur':'Ouvrir'} ${esc(x.name)}</a>`));
- const mf=monflixUrl(it);
- l.push(mf?'<a class="btn pri" data-a="monflix" data-id="'+it.id+'" href="'+esc(mf)+'" target="_blank" rel="noopener">'+icon('play')+'Regarder sur Monflix</a>':'<button class="btn" data-a="monflixsetup" data-id="'+it.id+'">'+icon('play')+'Configurer Monflix</button>');
+ // Nightflix : ouvre le site et copie le titre pour faciliter la recherche manuelle.
+ l.push(`<a class="btn" data-a="go" data-id="${it.id}" data-copy="1" href="https://nightflix.me/" target="_blank" rel="noopener">${icon('search')}Rechercher sur Nightflix</a>`);
  if(my.some(x=>!x.url))l.push('<p class="small mut copynote">« Ouvrir » copie aussi le titre : colle-le dans la recherche du site.</p>');return l.join('')};
 const chipBox=it=>`<div class="chips" data-p="${it.id}">${chips(it)}</div>`;
 const card=x=>{const it=keep(x);return `<article class="card">${posterEl(it)}<b>${esc(it.title)}</b><span class="small mut">${meta(it)}</span>${chipBox(it)}${actions(it)}</article>`};
