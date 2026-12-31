@@ -1,5 +1,5 @@
 // Augmenter ce numéro à chaque nouvelle version publiée.
-const C='ou-regarder-16',FILES=['./','app.js','style.css','manifest.webmanifest','icon.png','fonts/baloo-2-latin-800-normal.woff2','fonts/nunito-latin-600-normal.woff2','fonts/nunito-latin-800-normal.woff2'];
+const C='ou-regarder-17',FILES=['./','app.js','style.css','manifest.webmanifest','icon.png','fonts/baloo-2-latin-800-normal.woff2','fonts/nunito-latin-600-normal.woff2','fonts/nunito-latin-800-normal.woff2'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('ou-regarder-')&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 // Affichage immédiat depuis l'appareil, mise à jour en arrière-plan pour la prochaine ouverture.

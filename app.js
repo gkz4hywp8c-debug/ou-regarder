@@ -20,19 +20,21 @@ const SEARCH={Netflix:'https://www.netflix.com/search?q=','Prime Video':'https:/
 // Sites ajoutés par l'utilisateur : [{ name, host, home, url }], « {titre} » marquant la place du titre dans url.
 // Avec url, le bouton ouvre la recherche du site ; sinon il ouvre le site et copie le titre. Gardés sur l'appareil, jamais dans le code.
 const MAXSITES=5;
-const KNOWN={'netflix.com':'Netflix','primevideo.com':'Prime Video','tv.apple.com':'Apple TV','arte.tv':'Arte','france.tv':'France TV','tf1.fr':'TF1+','m6.fr':'M6+','pluto.tv':'Pluto TV'};
+const KNOWN={'netflix.com':'Netflix','primevideo.com':'Prime Video','tv.apple.com':'Apple TV','arte.tv':'Arte','france.tv':'France TV','tf1.fr':'TF1+','m6.fr':'M6+','pluto.tv':'Pluto TV','youtube.com':'YouTube','allocine.fr':'AlloCiné'};
+// Recherche vérifiée sur le site : aucun réglage à faire.
+const READY={'youtube.com':'https://www.youtube.com/results?search_query='};
 const siteOk=x=>x&&typeof x.name==='string'&&/^[a-z0-9.-]+\.[a-z0-9-]*[a-z][a-z0-9-]*$/.test(x.host)&&(!x.url||/^https:\/\/[^/]+\/.*\{titre\}/.test(x.url))&&(!x.home||/^https:\/\/[^/]+$/.test(x.home));
 const sites=()=>{let l=store.get('sites',null);
  if(!l){const o=store.get('site',null);l=[];try{if(o?.url)l=[{name:o.name,host:new URL(o.url).hostname.replace(/^www\./,''),url:o.url}]}catch{}}
  return Array.isArray(l)?l.filter(siteOk).slice(0,MAXSITES):[]};
 function readSite(v){
- v=v.trim();const w=text(v),known=Object.keys(KNOWN).find(h=>text(KNOWN[h])===w);if(known)v=known;
+ v=(v.match(/https?:\/\/\S+/i)||[v])[0].trim();const w=text(v),known=Object.keys(KNOWN).find(h=>text(KNOWN[h])===w);if(known)v=known;
  let u;try{u=new URL(/^[a-z]+:\/\//i.test(v)?v:'https://'+v)}catch{return null}
- const host=u.hostname.replace(/^www\./,'');if(!/^https?:$/.test(u.protocol)||u.username||u.password||!siteOk({name:'',host}))return null;
+ const host=u.hostname.replace(/^www\./,'').replace(/^m\.(?=youtube\.com$)/,'');if(!/^https?:$/.test(u.protocol)||u.username||u.password||!siteOk({name:'',host}))return null;
  const name=KNOWN[host]||host,home='https://'+(KNOWN[host]&&!/^(tv|pluto)\./.test(host)?'www.'+host:u.host);
- if(SEARCH[name])return{name,host,home,url:SEARCH[name]+'{titre}'};
+ const ready=READY[host]||SEARCH[name];if(ready)return{name,host,home,url:ready+'{titre}'};
  // Adresse d'une recherche de « Titanic » : le bouton ouvrira directement la recherche du site.
- const rest=(u.pathname+u.search+u.hash).replace(/([/=])titanic(?=$|[/&#?])/i,'$1{titre}');
+ const rest=(u.pathname+u.search+u.hash).replace(/([/=](?:%22)?)titanic(?:\+|%20)*(?=$|[/&#?;]|%22)/i,'$1{titre}');
  return u.protocol==='https:'&&rest.includes('{titre}')?{name,host,home,url:u.origin+rest}:{name,host,home};
 }
 const siteHome=x=>(x.home||'https://'+x.host)+'/';
