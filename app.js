@@ -129,14 +129,9 @@ const LABEL={seen:it=>has(S.seen,it)?'✓ Vu':icon('check')+'Déjà vu',fav:()=>
 // Boutons à deux états : la couleur et aria-pressed indiquent si c'est actif.
 const toggler=(name,it,cls='')=>`<button class="btn ${cls} ${has(S[name],it)?'on':''}" aria-pressed="${has(S[name],it)}" data-a="${name}" data-id="${it.id}">${LABEL[name](it)}</button>`;
 const actions=it=>`<button class="btn pri" data-a="watch" data-id="${it.id}">${icon('play')}Voir</button><button class="btn" data-a="cast" data-id="${it.id}">${icon('cast')}Diffuser</button>${toggler('seen',it,'flat')}`;
-// Monflix : destination externe distincte des offres légales listées par TMDB.
- // Le lecteur et la disponibilité dépendent du catalogue Monflix ; aucune lecture n'est intégrée ici.
-const MONFLIX_BASE='https://mon-flix.com';
-const monflixUrl=it=>`${MONFLIX_BASE}/search?query=${encodeURIComponent(it.title)}`;
+// Dans la fiche : liens directs vérifiés pour les services compatibles, et TMDB pour les autres.
 const seeEl=it=>{const l=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">${icon('play')}Voir sur ${esc(o.n)}</a>`);
- l.push(`<a class="btn monflix" data-a="monflix" data-id="${it.id}" href="${esc(monflixUrl(it))}" target="_blank" rel="noopener">${icon('play')}Regarder sur Monflix</a>`);
- if(!ranked(it).some(o=>o.k!=='rent')||ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).length<ranked(it).filter(o=>o.k!=='rent').length)l.push(`<button class="btn ${l.some(x=>x.includes('Voir sur'))?'':'pri'}" data-a="tmdb" data-id="${it.id}">${l.some(x=>x.includes('Voir sur'))?'Voir les autres offres':icon('play')+'Voir les offres officielles'}</button>`);
- return l.join('')};
+ if(!l.length||it.offers.length>l.length)l.push(`<button class="btn ${l.length?'':'pri'}" data-a="tmdb" data-id="${it.id}">${l.length?'Voir les autres offres':icon('play')+'Voir'}</button>`);return l.join('')};
 const chipBox=it=>`<div class="chips" data-p="${it.id}">${chips(it)}</div>`;
 const card=x=>{const it=keep(x);return `<article class="card">${posterEl(it)}<b>${esc(it.title)}</b><span class="small mut">${meta(it)}</span>${chipBox(it)}${actions(it)}</article>`};
 const grid=a=>`<div class="grid">${a.map(card).join('')}</div>`;
@@ -401,8 +396,7 @@ document.addEventListener('click',e=>{
   tab(){S.tab=v;S.q='';if(S.redo){S.redo=false;S.reco=null}render();scrollTo(0,0)},type(){S.type=v;render()},focus(){if(!$('#q')){S.tab='explore';render()}$('#q').focus()},
   open(){if(Date.now()-swiped>350)sheet(it)},
   // Un seul service possible : on l'ouvre. Plusieurs, ou offres pas encore connues : la fiche permet de choisir.
-  watch(){if(!it.tid||!key())return info();if(!it.offers)return sheet(it);const l=included(it);if(l.length>1&&l.some(n=>SEARCH[n]))return sheet(it);if(l.length===1&&SEARCH[l[0]]){visit(it);window.open(direct(it,l[0]),'_blank','noopener')}else sheet(it)},
-   monflix(){visit(it)},
+  watch(){if(!it.tid||!key())return info();if(!it.offers)return sheet(it);const l=included(it);if(l.length>1&&l.some(n=>SEARCH[n]))return sheet(it);if(l.length===1&&SEARCH[l[0]]){visit(it);window.open(direct(it,l[0]),'_blank','noopener')}else A.tmdb()},
   tmdb(){if(!it.tid||!key())return info();visit(it);if(it.offers&&!it.offers.length)modal('<p>Aucune offre française trouvée pour ce titre.</p>');else window.open(tmdbPage(it),'_blank','noopener')},
   go(){visit(it)},
   cast:help,help,info,close(){dlg.close()},
