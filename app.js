@@ -17,9 +17,6 @@ const FREE={Arte:/^arte$/,'France TV':/^france[. ]?tv$/,'TF1+':/^(my ?tf1|tf1 ?\
 // Recherche d'un titre sur le site officiel. Seules figurent ici les adresses vérifiées sur le site du service ;
 // pour tous les autres, « Voir » garde la page TMDB. Ne rien ajouter sans vérification.
 const SEARCH={Netflix:'https://www.netflix.com/search?q=','Prime Video':'https://www.primevideo.com/search?phrase=','Apple TV':'https://tv.apple.com/fr/search?term='};
-// Fiche Gupy d'un titre : même type, même année et même titre qu'une entrée vérifiée de gupy.js, sinon rien.
-const gupyKey=it=>[it.type,it.year,String(it.title||'').toLowerCase().replace(/œ/g,'oe').replace(/æ/g,'ae').normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,' ').trim()].join('|');
-const gupyUrl=it=>{const u=typeof GUPY!=='undefined'&&GUPY[gupyKey(it)];return u?'https://www.gupy.fr/'+u+'/':''};
 const RENAMED={Max:'HBO Max','Apple TV+':'Apple TV'};
 const cleanSubs=a=>{const l=a.map(n=>RENAMED[n]||n);return Object.keys(PLATFORMS).filter(n=>l.includes(n))};
 const MOODS={Chill:['Comédie','Famille','Animation'],'Rire':['Comédie'],Frissons:['Thriller','Horreur','Mystère'],'Émotion':['Drame','Romance'],Aventure:['Action','Aventure','Science-fiction']};
@@ -133,7 +130,7 @@ const LABEL={seen:it=>has(S.seen,it)?'✓ Vu':icon('check')+'Déjà vu',fav:()=>
 const toggler=(name,it,cls='')=>`<button class="btn ${cls} ${has(S[name],it)?'on':''}" aria-pressed="${has(S[name],it)}" data-a="${name}" data-id="${it.id}">${LABEL[name](it)}</button>`;
 const actions=it=>`<button class="btn pri" data-a="watch" data-id="${it.id}">${icon('play')}Voir</button><button class="btn" data-a="cast" data-id="${it.id}">${icon('cast')}Diffuser</button>${toggler('seen',it,'flat')}`;
 // Dans la fiche : liens directs vérifiés pour les services compatibles, et TMDB pour les autres.
-const seeEl=it=>{const serviceLinks=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">${icon('play')}Voir sur ${esc(o.n)}</a>`);const l=[];const g=gupyUrl(it);if(g)l.push(`<a class="btn pri" href="${esc(g)}" target="_blank" rel="noopener">${icon('play')}Offres sur Gupy</a>`);l.push(...serviceLinks);
+const seeEl=it=>{const serviceLinks=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">${icon('play')}Voir sur ${esc(o.n)}</a>`);const l=[];l.push(...serviceLinks);
  if(!serviceLinks.length||(it.offers||[]).length>serviceLinks.length)l.push(`<button class="btn ${l.length?'':'pri'}" data-a="tmdb" data-id="${it.id}">${l.length?'Voir les autres offres':icon('play')+'Voir'}</button>`);return l.join('')};
 const chipBox=it=>`<div class="chips" data-p="${it.id}">${chips(it)}</div>`;
 const card=x=>{const it=keep(x);return `<article class="card">${posterEl(it)}<b>${esc(it.title)}</b><span class="small mut">${meta(it)}</span>${chipBox(it)}${actions(it)}</article>`};
