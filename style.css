@@ -70,3 +70,5 @@ dialog div.poster{display:grid}
 .people img,.people i{display:block;width:84px;height:112px;border-radius:12px;object-fit:cover;background:#1f2f3d;margin-bottom:5px}.people b,.people span{display:block}.people span{color:var(--mut)}
 .closebar{position:sticky;bottom:-18px;margin:12px -18px -18px;padding:10px 18px 18px;background:var(--card);z-index:1}
 .norow{display:flex;align-items:center;gap:10px;margin-top:10px}.norow>span{flex:1;min-width:0}.norow .btn{width:auto;flex:none;min-height:44px}
+.see{margin-top:0}
+.sim{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}.sim>div{flex:0 0 104px;font-size:12px;line-height:1.3}.sim .poster{width:104px;height:156px;padding:0;margin:0 0 5px}.sim div.poster{padding:6px}.sim b,.sim span{display:block}.sim span{color:var(--mut)}

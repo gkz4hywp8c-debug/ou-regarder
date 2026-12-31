@@ -14,6 +14,9 @@ const GENRES={Action:[28,10759],Aventure:[12,10759],Animation:[16,16],'Comédie'
 const PLATFORMS={Netflix:[8,1796],'Prime Video':[119,2100],'Disney+':[337],'Canal+':[381],'Apple TV':[350],'Paramount+':[531],'HBO Max':[1899],Arte:[],'France TV':[],'TF1+':[],'M6+':[]};
 // Services gratuits : leurs identifiants sont lus dans la liste officielle de TMDB pour la France, d'après leur nom.
 const FREE={Arte:/^arte$/,'France TV':/^france[. ]?tv$/,'TF1+':/^(my ?tf1|tf1 ?\+?)$/,'M6+':/^(6 ?play|m6 ?\+?)$/};
+// Recherche d'un titre sur le site officiel. Seules figurent ici les adresses vérifiées sur le site du service ;
+// pour tous les autres, « Voir » garde la page TMDB. Ne rien ajouter sans vérification.
+const SEARCH={Netflix:'https://www.netflix.com/search?q=','Prime Video':'https://www.primevideo.com/search?phrase=','Apple TV':'https://tv.apple.com/fr/search?term='};
 const RENAMED={Max:'HBO Max','Apple TV+':'Apple TV'};
 const cleanSubs=a=>{const l=a.map(n=>RENAMED[n]||n);return Object.keys(PLATFORMS).filter(n=>l.includes(n))};
 const MOODS={Chill:['Comédie','Famille','Animation'],'Rire':['Comédie'],Frissons:['Thriller','Horreur','Mystère'],'Émotion':['Drame','Romance'],Aventure:['Action','Aventure','Science-fiction']};
@@ -83,6 +86,9 @@ function setOffers(it,d){
 const freshOffers=it=>it.offers&&Date.now()-it.pt<864e5;
 async function providers(it){return !it.tid||freshOffers(it)?it:setOffers(it,await tmdb(`/${it.type}/${it.tid}/watch/providers`))}
 const ranked=it=>[...(it.offers||[])].sort((a,b)=>S.subs.includes(b.n)-S.subs.includes(a.n));
+const direct=(it,n)=>SEARCH[n]+encodeURIComponent(it.title), tmdbPage=it=>it.link||`https://www.themoviedb.org/${it.type}/${it.tid}/watch?locale=FR`;
+// Services où le titre est inclus : tes abonnements d'abord, sinon tous.
+const included=it=>{const a=ranked(it).filter(o=>o.k!=='rent').map(o=>o.n),m=a.filter(n=>S.subs.includes(n));return m.length?m:a};
 const chip=(o,rent)=>`<span class="${S.subs.includes(o.n)&&o.k!=='rent'?'mine':''}">${esc(o.n)}${rent&&o.k==='rent'?' · location':''}</span>`;
 const chips=it=>!it.offers?'':it.offers.length?ranked(it).slice(0,3).map(o=>chip(o,true)).join(''):'<span>Aucune offre en France</span>';
 // Les offres d'une carte ne sont demandées que lorsqu'elle approche de l'écran.
@@ -120,7 +126,10 @@ const posterEl=(it,src=it.poster)=>src?`<img class="poster" loading="lazy" decod
 const inert=h=>h.replace(/ data-a="open" data-id="[^"]*"/,'');
 const meta=(it,min)=>[esc(it.year),it.type==='movie'?'Film':'Série',min?min+' min':'',it.note?'★ '+it.note:''].filter(Boolean).join(' · ');
 const LABEL={seen:it=>has(S.seen,it)?'✓ Vu':'Déjà vu',fav:it=>has(S.fav,it)?'♥ Dans tes favoris':'♡ Ajouter aux favoris',follow:it=>has(S.follow,it)?'✓ Série suivie':'Suivre les épisodes'};
-const actions=it=>`<button class="btn pri" data-a="watch" data-id="${it.id}">Voir</button><button class="btn" data-a="cast" data-id="${it.id}">Diffuser</button><button class="btn flat" data-a="seen" data-id="${it.id}">${LABEL.seen(it)}</button>`;
+const actions=(it,see=`<button class="btn pri" data-a="watch" data-id="${it.id}">Voir</button>`)=>`${see}<button class="btn" data-a="cast" data-id="${it.id}">Diffuser</button><button class="btn flat" data-a="seen" data-id="${it.id}">${LABEL.seen(it)}</button>`;
+// Dans la fiche : un bouton par service à l'adresse vérifiée, et la page TMDB pour le reste.
+const seeEl=it=>{const l=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">Voir sur ${esc(o.n)}</a>`);
+ if(!l.length||it.offers.length>l.length)l.push(`<button class="btn ${l.length?'':'pri'}" data-a="tmdb" data-id="${it.id}">${l.length?'Voir les autres offres':'Voir'}</button>`);return l.join('')};
 const chipBox=it=>`<div class="chips" data-p="${it.id}">${chips(it)}</div>`;
 const card=x=>{const it=keep(x);return `<article class="card">${posterEl(it)}<b>${esc(it.title)}</b><span class="small mut">${meta(it)}</span>${chipBox(it)}${actions(it)}</article>`};
 const grid=a=>`<div class="grid">${a.map(card).join('')}</div>`;
@@ -182,6 +191,7 @@ async function load(){
   if(!S.res.length){box.innerHTML=(r.stale?errBox(r.stale,'restart'):`<p class="mut">${r.more?'Aucun titre dans les premiers résultats. Tu peux continuer la recherche.':'Aucun titre trouvé. Essaie une autre recherche ou d’autres filtres.'}</p>`)+'<div id="tail"></div>';tail(r.more&&!r.stale);return}
   if(first)box.innerHTML=(r.stale?errBox({message:`${r.stale.message} En attendant, voici ta sélection du ${new Date(r.since).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}.`},'restart'):'')+(S.q.trim()?`<h2>Résultats</h2>${grid(add)}`:`${hero(keep(add[0]))}<h2>À regarder ce soir</h2>${grid(add.slice(1))}`)+'<div id="tail"></div>';
   else $('#res .grid').insertAdjacentHTML('beforeend',add.map(card).join(''));
+  if(first&&key()&&!S.q.trim())providers(S.res[0]).catch(()=>{});
   tail(r.more&&!r.stale);watchCards();
  }catch(e){if(t===token)(first?box:$('#tail')).innerHTML=errBox(e,'retry')}
 }
@@ -295,26 +305,28 @@ function modal(html,main=''){view++;dlg.innerHTML=html+'<div class="stack closeb
 const FOCUS='autofocus tabindex="-1"';
 function sheet(it){
  visit(it);
- modal(`${inert(posterEl(it))}<h3 ${FOCUS}>${esc(it.title)}</h3><p class="small mut" id="meta">${meta(it)}</p><p>${esc(it.overview||'Pas de résumé en français.')}</p><div id="offers">${offersEl(it)}</div><div class="stack">${it.tid?'<button class="btn" data-a="todet">▶ Bande-annonce et casting</button>':''}${actions(it)}<button class="btn" data-a="fav" data-id="${it.id}">${LABEL.fav(it)}</button>${it.type==='tv'?`<button class="btn" data-a="follow" data-id="${it.id}">${LABEL.follow(it)}</button>`:''}</div><div id="det"></div>`);
+ modal(`${inert(posterEl(it))}<h3 ${FOCUS}>${esc(it.title)}</h3><p class="small mut" id="meta">${meta(it)}</p><p>${esc(it.overview||'Pas de résumé en français.')}</p><div id="offers">${offersEl(it)}</div><div class="stack">${it.tid?'<button class="btn" data-a="todet">▶ Bande-annonce et casting</button>':''}${actions(it,`<div class="stack see" id="see">${seeEl(it)}</div>`)}<button class="btn" data-a="fav" data-id="${it.id}">${LABEL.fav(it)}</button>${it.type==='tv'?`<button class="btn" data-a="follow" data-id="${it.id}">${LABEL.follow(it)}</button>`:''}</div><div id="det"></div>`);
  if(it.tid)key()?fillSheet(it):$('#det').innerHTML='<h3>Bande-annonce et casting</h3><p class="mut">Ajoute ta clé TMDB pour les afficher.</p><div class="stack"><button class="btn" data-a="info">Ajouter ma clé</button></div>';
 }
 const offersEl=it=>!it.offers?'':it.offers.length?[['sub','Avec abonnement'],['free','Gratuit'],['rent','Location ou achat']].map(([k,l])=>{const o=ranked(it).filter(x=>x.k===k);return o.length?`<p class="small mut">${l}</p><div class="chips">${o.map(x=>chip(x)).join('')}</div>`:''}).join(''):'<p class="small mut">Aucune offre en France pour le moment.</p>';
-// Une seule requête pour la durée, les offres, les vidéos et le casting.
+// Une seule requête pour la durée, les offres, les vidéos, le casting et les titres similaires.
 async function details(it){
  const cr=it.type==='tv'?'aggregate_credits':'credits';
- const d=await tmdb(`/${it.type}/${it.tid}`,{append_to_response:cr+',videos,watch/providers',include_video_language:'fr,en,null'});
+ const d=await tmdb(`/${it.type}/${it.tid}`,{append_to_response:cr+',videos,watch/providers,recommendations',include_video_language:'fr,en,null'});
  setOffers(it,d['watch/providers']);
  const score=v=>(v.iso_639_1==='fr'?4:0)+(v.type==='Trailer'?2:0)+(v.official?1:0);
  const v=(d.videos?.results||[]).filter(v=>v.site==='YouTube'&&['Trailer','Teaser'].includes(v.type)&&/^[\w-]{5,20}$/.test(v.key)).sort((a,b)=>score(b)-score(a))[0];
- return{min:d.runtime||d.episode_run_time?.[0]||d.last_episode_to_air?.runtime||0,video:v&&{key:v.key,lang:v.iso_639_1==='fr'?'en français':'en version originale'},cast:(d[cr]?.cast||[]).slice(0,12).map(c=>({name:c.name,role:c.character||c.roles?.[0]?.character||'',photo:img(c.profile_path,185)}))};
+ const near=(d.recommendations?.results||[]).filter(x=>['movie','tv'].includes(x.media_type||it.type)).map(x=>norm(x,x.media_type||it.type));
+ return{near,min:d.runtime||d.episode_run_time?.[0]||d.last_episode_to_air?.runtime||0,video:v&&{key:v.key,lang:v.iso_639_1==='fr'?'en français':'en version originale'},cast:(d[cr]?.cast||[]).slice(0,12).map(c=>({name:c.name,role:c.character||c.roles?.[0]?.character||'',photo:img(c.profile_path,185)}))};
 }
+const nearEl=a=>{const l=a.filter(i=>!has(S.seen,i)&&!S.no.includes(i.id)).slice(0,12);return l.length?`<div class="sim">${l.map(i=>`<div>${posterEl(i,small(i.poster))}<b>${esc(i.title)}</b><span>${meta(i)}</span></div>`).join('')}</div>`:'<p class="mut">Pas de titre similaire à proposer.</p>'};
 async function fillSheet(it){
  const v=view,box=$('#det');box.innerHTML='<h3>Bande-annonce</h3><div class="trailer sk"></div><h3>Casting</h3><p class="mut">Chargement…</p>';
  try{
   const d=await details(it);if(v!==view||!dlg.open)return;
-  $('#meta').innerHTML=meta(it,d.min);$('#offers').innerHTML=offersEl(it);$$(`[data-p="${it.id}"]`).forEach(b=>b.innerHTML=chips(it));
+  $('#meta').innerHTML=meta(it,d.min);$('#offers').innerHTML=offersEl(it);$('#see').innerHTML=seeEl(it);$$(`[data-p="${it.id}"]`).forEach(b=>b.innerHTML=chips(it));
   box.innerHTML='<h3>Bande-annonce</h3>'+(d.video?`<button class="trailer" data-a="play" data-v="${d.video.key}" aria-label="Lire la bande-annonce de ${esc(it.title)}"><img src="https://i.ytimg.com/vi/${d.video.key}/hqdefault.jpg" alt=""><span>▶</span></button><p class="small mut">Vidéo ${d.video.lang} · <a href="https://www.youtube.com/watch?v=${d.video.key}" target="_blank" rel="noopener">Ouvrir dans YouTube</a></p>`:'<p class="mut">Pas de bande-annonce disponible.</p>')
-   +'<h3>Casting</h3>'+(d.cast.length?`<div class="people">${d.cast.map(c=>`<div>${c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:'<i></i>'}<b>${esc(c.name)}</b><span>${esc(c.role)}</span></div>`).join('')}</div>`:'<p class="mut">Casting non renseigné.</p>');
+   +'<h3>Casting</h3>'+(d.cast.length?`<div class="people">${d.cast.map(c=>`<div>${c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:'<i></i>'}<b>${esc(c.name)}</b><span>${esc(c.role)}</span></div>`).join('')}</div>`:'<p class="mut">Casting non renseigné.</p>')+'<h3>Titres similaires</h3>'+nearEl(d.near);
  }catch(e){if(v===view&&dlg.open)box.innerHTML='<h3>Bande-annonce et casting</h3>'+errBox(e,'detail',it.id)}
 }
 const help=()=>modal(`<h3 ${FOCUS}>Diffuser sur la télé</h3><p>1. Ouvre le titre avec « Voir », puis lance-le dans l’application officielle de la plateforme.</p><p>2. Touche le bouton Cast (Chromecast) ou AirPlay de cette application.</p><p class="mut">Tubio est une application iPhone de diffusion vers Chromecast, disponible sur l’App Store.</p>`);
@@ -381,7 +393,10 @@ document.addEventListener('click',e=>{
  const A={
   tab(){S.tab=v;S.q='';if(S.redo){S.redo=false;S.reco=null}render();scrollTo(0,0)},type(){S.type=v;render()},focus(){if(!$('#q')){S.tab='explore';render()}$('#q').focus()},
   open(){if(Date.now()-swiped>350)sheet(it)},
-  watch(){if(!it.tid||!key())return info();visit(it);if(it.offers&&!it.offers.length)modal('<p>Aucune offre française trouvée pour ce titre.</p>');else window.open(it.link||`https://www.themoviedb.org/${it.type}/${it.tid}/watch?locale=FR`,'_blank','noopener')},
+  // Un seul service possible : on l'ouvre. Plusieurs, ou offres pas encore connues : la fiche permet de choisir.
+  watch(){if(!it.tid||!key())return info();if(!it.offers)return sheet(it);const l=included(it);if(l.length>1&&l.some(n=>SEARCH[n]))return sheet(it);if(l.length===1&&SEARCH[l[0]]){visit(it);window.open(direct(it,l[0]),'_blank','noopener')}else A.tmdb()},
+  tmdb(){if(!it.tid||!key())return info();visit(it);if(it.offers&&!it.offers.length)modal('<p>Aucune offre française trouvée pour ce titre.</p>');else window.open(tmdbPage(it),'_blank','noopener')},
+  go(){visit(it)},
   cast:help,help,info,close(){dlg.close()},
   seen(){toggle('seen',it);if(S.tab==='history'&&!dlg.open)refresh();if(S.tab==='foryou'&&S.reco?.id===it.id&&has(S.seen,it))recommend()},
   fav(){toggle('fav',it)},follow(){toggle('follow',it)},
