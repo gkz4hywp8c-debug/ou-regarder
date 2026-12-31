@@ -124,7 +124,7 @@ async function list(){
 /* ---------- composants ---------- */
 const posterEl=(it,src=it.poster)=>src?`<img class="poster" loading="lazy" decoding="async" draggable="false" src="${esc(src)}" alt="${esc(it.title)}" data-a="open" data-id="${it.id}">`:`<div class="poster" data-a="open" data-id="${it.id}">${esc(it.title)}</div>`;
 const inert=h=>h.replace(/ data-a="open" data-id="[^"]*"/,'');
-const meta=(it,min)=>[esc(it.year),it.type==='movie'?'Film':'Série',min?min+' min':'',it.note?'★ '+it.note:''].filter(Boolean).join(' · ');
+const meta=(it,min)=>[esc(it.year),it.type==='movie'?'Film':'Série',min?min+' min':'',it.note?'★\u00a0'+it.note:''].filter(Boolean).join(' · ');
 const LABEL={seen:it=>has(S.seen,it)?'✓ Vu':icon('check')+'Déjà vu',fav:()=>icon('heart')+'Favori',follow:it=>has(S.follow,it)?'✓ Série suivie':'Suivre les épisodes'};
 // Boutons à deux états : la couleur et aria-pressed indiquent si c'est actif.
 const toggler=(name,it,cls='')=>`<button class="btn ${cls} ${has(S[name],it)?'on':''}" aria-pressed="${has(S[name],it)}" data-a="${name}" data-id="${it.id}">${LABEL[name](it)}</button>`;
