@@ -17,19 +17,25 @@ const FREE={Arte:/^arte$/,'France TV':/^france[. ]?tv$/,'TF1+':/^(my ?tf1|tf1 ?\
 // Recherche d'un titre sur le site officiel. Seules figurent ici les adresses vérifiées sur le site du service ;
 // pour tous les autres, « Voir » garde la page TMDB. Ne rien ajouter sans vérification.
 const SEARCH={Netflix:'https://www.netflix.com/search?q=','Prime Video':'https://www.primevideo.com/search?phrase=','Apple TV':'https://tv.apple.com/fr/search?term='};
-// Site ajouté par l'utilisateur : { name, url }, « {titre} » marquant la place du titre. Gardé sur l'appareil, jamais dans le code.
-const TESTWORD='titanic';
-function siteTemplate(v){
- v=v.trim();if(/^[^\s:/]+\.[^\s]+$/.test(v))v='https://'+v;
- let u;try{u=new URL(v)}catch{return{err:'Cette adresse n’est pas valide. Copie-la en entier depuis Safari.'}}
- if(u.protocol!=='https:'||u.username||u.password)return{err:'L’adresse doit commencer par https://'};
- const rest=(u.pathname+u.search+u.hash).replace(/%7Btitre%7D/gi,'{titre}');
- if(rest.includes('{titre}'))return{url:u.origin+rest};
- const m=new RegExp('([/=])'+TESTWORD+'(?=$|[/&#?])','i');
- return m.test(rest)?{url:u.origin+rest.replace(m,'$1{titre}')}:{err:'Je ne trouve pas la recherche « Titanic » dans cette adresse. Colle celle de la page de résultats, pas celle d’un film. Si le mot n’y apparaît jamais, ce site ne peut pas être relié.'};
+// Sites ajoutés par l'utilisateur : [{ name, host, url }], « {titre} » marquant la place du titre dans url.
+// Sans url, le bouton ouvre une recherche Google limitée à ce site. Gardés sur l'appareil, jamais dans le code.
+const MAXSITES=5;
+const KNOWN={'netflix.com':'Netflix','primevideo.com':'Prime Video','tv.apple.com':'Apple TV','arte.tv':'Arte','france.tv':'France TV','tf1.fr':'TF1+','m6.fr':'M6+','pluto.tv':'Pluto TV'};
+const siteOk=x=>x&&typeof x.name==='string'&&/^[a-z0-9.-]+\.[a-z0-9-]*[a-z][a-z0-9-]*$/.test(x.host)&&(!x.url||/^https:\/\/[^/]+\/.*\{titre\}/.test(x.url));
+const sites=()=>{let l=store.get('sites',null);
+ if(!l){const o=store.get('site',null);l=[];try{if(o?.url)l=[{name:o.name,host:new URL(o.url).hostname.replace(/^www\./,''),url:o.url}]}catch{}}
+ return Array.isArray(l)?l.filter(siteOk).slice(0,MAXSITES):[]};
+function readSite(v){
+ v=v.trim();const w=text(v),known=Object.keys(KNOWN).find(h=>text(KNOWN[h])===w);if(known)v=known;
+ let u;try{u=new URL(/^[a-z]+:\/\//i.test(v)?v:'https://'+v)}catch{return null}
+ const host=u.hostname.replace(/^www\./,'');if(!/^https?:$/.test(u.protocol)||u.username||u.password||!siteOk({name:'',host}))return null;
+ const name=KNOWN[host]||host;
+ if(SEARCH[name])return{name,host,url:SEARCH[name]+'{titre}'};
+ // Adresse d'une recherche de « Titanic » : le bouton ouvrira directement la recherche du site.
+ const rest=(u.pathname+u.search+u.hash).replace(/([/=])titanic(?=$|[/&#?])/i,'$1{titre}');
+ return u.protocol==='https:'&&rest.includes('{titre}')?{name,host,url:u.origin+rest}:{name,host};
 }
-const siteUrl=(site,title)=>site.url.replaceAll('{titre}',()=>encodeURIComponent(title));
-const mySite=()=>{const x=store.get('site',null);return x&&typeof x.name==='string'&&/^https:\/\/[^/]+\/.*\{titre\}/.test(x.url)?x:null};
+const siteUrl=(x,it)=>x.url?x.url.replaceAll('{titre}',()=>encodeURIComponent(it.title)):'https://www.google.com/search?q='+encodeURIComponent(`site:${x.host} "${it.title.replace(/"/g,'')}" ${it.year||''}`.trim());
 const RENAMED={Max:'HBO Max','Apple TV+':'Apple TV'};
 const cleanSubs=a=>{const l=a.map(n=>RENAMED[n]||n);return Object.keys(PLATFORMS).filter(n=>l.includes(n))};
 const MOODS={Chill:['Comédie','Famille','Animation'],'Rire':['Comédie'],Frissons:['Thriller','Horreur','Mystère'],'Émotion':['Drame','Romance'],Aventure:['Action','Aventure','Science-fiction']};
@@ -143,9 +149,9 @@ const LABEL={seen:it=>has(S.seen,it)?'✓ Vu':icon('check')+'Déjà vu',fav:()=>
 const toggler=(name,it,cls='')=>`<button class="btn ${cls} ${has(S[name],it)?'on':''}" aria-pressed="${has(S[name],it)}" data-a="${name}" data-id="${it.id}">${LABEL[name](it)}</button>`;
 const actions=it=>`<button class="btn pri" data-a="watch" data-id="${it.id}">${icon('play')}Voir</button><button class="btn" data-a="cast" data-id="${it.id}">${icon('cast')}Diffuser</button>${toggler('seen',it,'flat')}`;
 // Dans la fiche : liens directs vérifiés pour les services compatibles, et TMDB pour les autres.
-const seeEl=it=>{const serviceLinks=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">${icon('play')}Voir sur ${esc(o.n)}</a>`);const l=[...serviceLinks],my=mySite();
+const seeEl=it=>{const serviceLinks=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">${icon('play')}Voir sur ${esc(o.n)}</a>`);const l=[...serviceLinks];
  if(!serviceLinks.length||(it.offers||[]).length>serviceLinks.length)l.push(`<button class="btn ${l.length?'':'pri'}" data-a="tmdb" data-id="${it.id}">${l.length?'Voir les autres offres':icon('play')+'Voir'}</button>`);
- if(my)l.push(`<a class="btn" data-a="go" data-id="${it.id}" href="${esc(siteUrl(my,it.title))}" target="_blank" rel="noopener">${icon('search')}Chercher sur ${esc(my.name)}</a>`);return l.join('')};
+ l.push(...sites().map(x=>`<a class="btn" data-a="go" data-id="${it.id}" href="${esc(siteUrl(x,it))}" target="_blank" rel="noopener">${icon('search')}Chercher sur ${esc(x.name)}</a>`));return l.join('')};
 const chipBox=it=>`<div class="chips" data-p="${it.id}">${chips(it)}</div>`;
 const card=x=>{const it=keep(x);return `<article class="card">${posterEl(it)}<b>${esc(it.title)}</b><span class="small mut">${meta(it)}</span>${chipBox(it)}${actions(it)}</article>`};
 const grid=a=>`<div class="grid">${a.map(card).join('')}</div>`;
@@ -346,15 +352,17 @@ async function fillSheet(it){
  }catch(e){if(v===view&&dlg.open)box.innerHTML='<h3>Bande-annonce et casting</h3>'+errBox(e,'detail',it.id)}
 }
 const help=()=>modal(`<h3 ${FOCUS}>Diffuser sur la télé</h3><p>1. Ouvre le titre avec « Voir », puis lance-le dans l’application officielle de la plateforme.</p><p>2. Touche le bouton Cast (Chromecast) ou AirPlay de cette application.</p><p class="mut">Tubio est une application iPhone de diffusion vers Chromecast, disponible sur l’App Store.</p>`);
-const info=()=>modal(`<h3 ${FOCUS}>Informations et installation</h3><p>Sur iPhone : Safari → Partager → « Sur l’écran d’accueil ».</p><p>Colle ta clé TMDB (gratuite, sur themoviedb.org → Paramètres → API). Elle reste sur cet appareil.</p><input class="text" id="key" type="password" value="${esc(key())}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Clé ou jeton TMDB" aria-label="Clé ou jeton TMDB"><p class="keymsg" id="keymsg" role="alert"></p><div class="stack"><button class="btn pri" data-a="savekey">Enregistrer</button></div><h3>Mes abonnements</h3><p class="mut">${S.subs.length?esc(S.subs.join(', ')):'Aucun abonnement choisi.'}</p><div class="stack"><button class="btn" data-a="subs">Choisir mes abonnements</button></div><h3>Mon site</h3><p class="mut">${mySite()?`« Chercher sur ${esc(mySite().name)} » apparaît dans chaque fiche.`:'Ajoute ton site : il aura son bouton dans chaque fiche.'}</p><div class="stack"><button class="btn" data-a="site">${mySite()?'Modifier mon site':'Ajouter mon site'}</button></div><h3>Sauvegarde</h3><p class="mut">Favoris, historique, séries suivies, goûts et abonnements. Ta clé TMDB n’est jamais incluse.</p>${backup}`);
+const info=()=>modal(`<h3 ${FOCUS}>Informations et installation</h3><p>Sur iPhone : Safari → Partager → « Sur l’écran d’accueil ».</p><p>Colle ta clé TMDB (gratuite, sur themoviedb.org → Paramètres → API). Elle reste sur cet appareil.</p><input class="text" id="key" type="password" value="${esc(key())}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Clé ou jeton TMDB" aria-label="Clé ou jeton TMDB"><p class="keymsg" id="keymsg" role="alert"></p><div class="stack"><button class="btn pri" data-a="savekey">Enregistrer</button></div><h3>Mes abonnements</h3><p class="mut">${S.subs.length?esc(S.subs.join(', ')):'Aucun abonnement choisi.'}</p><div class="stack"><button class="btn" data-a="subs">Choisir mes abonnements</button></div><h3>Mes sites</h3><p class="mut">${sites().length?esc(sites().map(x=>x.name).join(', ')):'Écris le nom d’un site : il aura son bouton dans chaque fiche.'}</p><div class="stack"><button class="btn" data-a="sites">${sites().length?'Gérer mes sites':'Ajouter un site'}</button></div><h3>Sauvegarde</h3><p class="mut">Favoris, historique, séries suivies, goûts et abonnements. Ta clé TMDB n’est jamais incluse.</p>${backup}`);
 let draft=[];
 const subBtns=a=>`<div class="genres ok">${a.map(n=>`<button class="${draft.includes(n)?'on':''}" aria-pressed="${draft.includes(n)}" data-a="sub" data-v="${n}">${n}</button>`).join('')}</div>`;
 function subs(){draft=[...S.subs];modal(`<h3 ${FOCUS}>Mes abonnements</h3><p class="mut">Choisis tes services : ils serviront de filtre dans « Explorer » et « Pour toi ». Ton choix est mémorisé.</p>${subBtns(Object.keys(PLATFORMS).filter(n=>!FREE[n]))}<h3>Services gratuits</h3><p class="small mut">Sans abonnement. Certains demandent de créer un compte gratuit.</p>${subBtns(Object.keys(FREE))}`,'<button class="btn pri" data-a="savesubs">Enregistrer</button>')}
-function siteBox(){const x=mySite(),f='class="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"';
- modal(`<h3 ${FOCUS}>Mon site</h3><p>1. Ouvre ton site dans Safari et cherche le mot <b>Titanic</b>.</p><p>2. Copie l’adresse de la page de résultats et colle-la ici. L’application remplacera « Titanic » par le titre de chaque fiche.</p><p class="small mut">Choisis un service légal. Ton site reste sur cet appareil et n’est pas inclus dans la sauvegarde.</p><label>Nom du bouton<input ${f} id="sitename" maxlength="20" value="${esc(x?.name)}" placeholder="Mon site"></label><label class="gap">Adresse de la recherche<input ${f} id="siteurl" inputmode="url" value="${esc(x?.url)}" placeholder="https://…titanic"></label><p class="keymsg" id="sitemsg" role="alert"></p>${x?`<div class="stack"><a class="btn" href="${esc(siteUrl(x,'Forrest Gump'))}" target="_blank" rel="noopener">Tester avec « Forrest Gump »</a><button class="btn no" data-a="delsite">Retirer mon site</button></div>`:''}`,'<button class="btn pri" data-a="savesite">Enregistrer</button>')}
-function saveSite(){const t=siteTemplate($('#siteurl').value),say=m=>$('#sitemsg').textContent=m;if(t.err)return say(t.err);
- const name=$('#sitename').value.trim()||new URL(t.url).hostname.replace(/^www\./,'').slice(0,20);
- if(!store.set('site',{name,url:t.url}))return say('Enregistrement impossible sur cet appareil.');siteBox();$('#sitemsg').textContent='✓ Enregistré. Teste maintenant le bouton ci-dessous.'}
+function siteBox(msg=''){const l=sites(),full=l.length>=MAXSITES;
+ modal(`<h3 ${FOCUS}>Mes sites</h3><p>Écris juste le nom du site. Un bouton « Chercher sur… » apparaîtra dans la fiche de chaque film et de chaque série.</p>${l.map((x,i)=>`<div class="norow"><span><b>${esc(x.name)}</b></span><a class="btn" href="${esc(siteUrl(x,{title:'Forrest Gump',year:'1994'}))}" target="_blank" rel="noopener" aria-label="Tester ${esc(x.name)}">Tester</a><button class="btn" data-a="delsite" data-v="${i}" aria-label="Retirer ${esc(x.name)}">Retirer</button></div>`).join('')}${full?`<p class="small mut">Tu as atteint ${MAXSITES} sites. Retires-en un pour en ajouter un autre.</p>`:'<label class="gap">Nom du site<input class="text" id="siteurl" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="arte.tv"></label>'}<p class="keymsg" id="sitemsg" role="alert">${esc(msg)}</p><p class="small mut">Le bouton cherche le titre sur ce site avec Google. L’application ne contrôle pas les sites : choisis des services légaux. Ta liste reste sur cet appareil, hors sauvegarde.</p>`,full?'':'<button class="btn pri" data-a="savesite">Ajouter ce site</button>')}
+function saveSite(){const x=readSite($('#siteurl').value),say=m=>$('#sitemsg').textContent=m;
+ if(!x)return say('Écris une adresse comme arte.tv, avec un point et sans espace.');
+ const l=sites(),i=l.findIndex(o=>o.host===x.host);if(i>=0&&(!x.url||l[i].url===x.url))return say(`${x.name} est déjà dans ta liste.`);
+ if(i>=0)l[i]=x;else l.push(x);
+ if(!store.set('sites',l))return say('Enregistrement impossible sur cet appareil.');siteBox(`✓ ${x.name} est ajouté.`)}
 const mineByDefault=()=>{S.platform=S.plat=S.subs.length?'mine':''};
 async function saveKey(btn){
  const k=$('#key').value.trim().replace(/^bearer\s+/i,''),msg=$('#keymsg'),v=view;
@@ -434,7 +442,7 @@ document.addEventListener('click',e=>{
   undo(){const u=undo.at(-1);if(!u)return;allow(u.id);token++;S.reco=u;showReco();$('#undo').innerHTML=undoEl()},allow(){allow(id);refresh()},moreno(){noMax+=30;loadNo()},
   subs,sub(){const i=draft.indexOf(v);i<0?draft.push(v):draft.splice(i,1);el.classList.toggle('on',i<0);el.setAttribute('aria-pressed',i<0)},
   savesubs(){S.subs=cleanSubs(draft);store.set('subs',S.subs);mineByDefault();S.reco=null;dlg.close();render()},
-  site(){siteBox()},savesite(){saveSite()},delsite(){localStorage.removeItem('or_site');siteBox()},
+  sites(){siteBox()},savesite(){saveSite()},delsite(){const l=sites(),[x]=l.splice(+el.dataset.v,1);store.set('sites',l);siteBox(x?`${x.name} est retiré.`:'')},
   savekey(){saveKey(el)},export(){exportData()},import(){$('#file').click()}
  };A[a]?.();
 });
@@ -444,7 +452,7 @@ document.addEventListener('toggle',e=>{if(e.target.id!=='nobox')return;noOpen=e.
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importData(f)});
 document.addEventListener('change',e=>{const c=e.target.dataset.c;if(!c)return;S[c]=e.target.value;if(['mood','time','plat'].includes(c))recommend();else if(S.tab==='explore'){$('summary').textContent=sumf();restart()}else refresh()});
 document.addEventListener('input',e=>{if(e.target.id!=='q')return;S.q=e.target.value;clearTimeout(typing);typing=setTimeout(()=>{if(!$('#q'))return;if(S.tab==='explore')restart();else{const p=$('#q').selectionStart;render();$('#q').focus();try{$('#q').setSelectionRange(p,p)}catch{}}},350)});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='q')e.target.blur();if(e.key==='Enter'&&e.target.id==='key')$('[data-a="savekey"]').click();if(e.key==='Enter'&&(e.target.id==='siteurl'||e.target.id==='sitename'))$('[data-a="savesite"]').click()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='q')e.target.blur();if(e.key==='Enter'&&e.target.id==='key')$('[data-a="savekey"]').click();if(e.key==='Enter'&&e.target.id==='siteurl')$('[data-a="savesite"]').click()});
 // Image introuvable : on affiche le titre à la place d'une icône cassée.
 document.addEventListener('error',e=>{const i=e.target;if(i.tagName!=='IMG')return;if(i.classList.contains('poster')){const d=document.createElement('div');d.className='poster';Object.assign(d.dataset,i.dataset);d.textContent=i.alt;i.replaceWith(d)}else if(i.closest('.people'))i.replaceWith(document.createElement('i'));else i.remove()},true);
 

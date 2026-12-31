@@ -103,3 +103,4 @@ dialog.fiche .btn:not(.pri):not(.on):not([data-a=detail]){background:#fff;box-sh
 .norow{display:flex;align-items:center;gap:10px;margin-top:10px}.norow>span{flex:1;min-width:0}.norow .btn{width:auto;flex:none;min-height:46px;background:var(--lila);box-shadow:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .gap{margin-top:12px}
+.norow b{overflow-wrap:anywhere}
