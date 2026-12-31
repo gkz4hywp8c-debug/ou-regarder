@@ -38,7 +38,8 @@ label select,.text{display:block;width:100%;margin-top:5px;height:48px;border-ra
 
 /* Boutons */
 .btn{width:100%;min-height:48px;border-radius:30px;background:#fff;box-shadow:var(--soft);font-weight:800;line-height:1.15;display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 14px;text-align:center;text-decoration:none;color:var(--txt)}
-.btn.pri{background:var(--pink);color:#fff}.btn.flat{background:var(--lila);box-shadow:none}.btn.no{background:#ffd3e0;color:#8f1242}.btn.on{background:var(--violet);color:#fff}.btn.on svg{fill:currentColor}.btn:disabled{background:#e4dcf3;color:#655580;box-shadow:none}
+.btn.pri{background:var(--pink);color:#fff}
+.btn.monflix{background:#242038;color:#fff;border:2px solid #8e73d8}.btn.monflix svg{color:#c7b5ff}.btn.flat{background:var(--lila);box-shadow:none}.btn.no{background:#ffd3e0;color:#8f1242}.btn.on{background:var(--violet);color:#fff}.btn.on svg{fill:currentColor}.btn:disabled{background:#e4dcf3;color:#655580;box-shadow:none}
 .stack{display:flex;flex-direction:column;gap:9px;margin-top:12px}
 
 /* Cartes : affiches en bulles */
