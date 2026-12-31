@@ -1,5 +1,5 @@
 // Augmenter ce numéro à chaque nouvelle version publiée.
-const C='ou-regarder-2',FILES=['./','app.js','style.css','manifest.webmanifest','icon.png'];
+const C='ou-regarder-3',FILES=['./','app.js','style.css','manifest.webmanifest','icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('ou-regarder-')&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 // Affichage immédiat depuis l'appareil, mise à jour en arrière-plan pour la prochaine ouverture.
