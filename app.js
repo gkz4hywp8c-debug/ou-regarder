@@ -372,7 +372,7 @@ let monflixEditingId=null;
 function monflixBox(it){
  const current=monflixConfig()?.url||'';
  const preview=it?.tid?monflixUrl(it):'';
- modal(`<h3 ${FOCUS}>Lecteur Monflix</h3><p>Colle l'adresse du lecteur. Elle doit contenir au moins une variable :</p><p><b>{id}</b> = identifiant TMDB, <b>{type}</b> = movie ou tv, <b>{titre}</b> = titre encodé.</p><label>URL du lecteur<input class="text" id="monflixurl" value="${esc(current)}" placeholder="https://…/{type}/{id}" autocapitalize="off" autocomplete="off"></label><p class="small mut">${preview?'Exemple : '+esc(preview):'Le lien du titre apparaîtra ici après configuration.'}</p><p class="small mut">Enregistré uniquement sur cet appareil.</p>`,'<button class="btn pri" data-a="savemonflix">Enregistrer</button>');
+ modal(`<h3 ${FOCUS}>Lecteur Monflix</h3><p>Colle l'adresse du lecteur. Elle doit contenir au moins une variable :</p><p><b>{id}</b> = identifiant TMDB, <b>{type}</b> = movie ou tv, <b>{titre}</b> = titre encodé.</p><label>URL du lecteur<input class="text" id="monflixurl" value="${esc(current)}" placeholder="https://…/{type}/{id}" autocapitalize="off" autocomplete="off"></label><p class="small mut">${preview?'Exemple : '+esc(preview):'Le lien du titre apparaîtra ici après configuration.'}</p><p class="small mut">Enregistré uniquement sur cet appareil.</p>`,'<button class="btn pri" data-a="savemonflix">Enregistrer</button>'`);
 }
 function saveMonflix(){
  const u=$('#monflixurl')?.value.trim()||'';
