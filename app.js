@@ -6,7 +6,7 @@ const S={tab:'explore',type:'all',sort:'top',lsort:'recent',q:'',genre:'',platfo
  step:1,picks:[],avoid:[],who:'Seul',mood:'Chill',time:'',plat:'',reco:null,items:{}};
 const LISTS=['fav','seen','hist','follow'], HIST_MAX=100;
 const key=()=>store.get('key','');
-const ICON={search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',home:'<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>',heart:'<path d="M12 20S3 15 3 8.500A4.500 4.500 0 0 1 12 6a4.500 4.500 0 0 1 9 2.500C21 15 12 20 12 20Z"/>',mark:'<path d="M6 3h12v18l-6-4-6 4z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',sort:'<path d="M4 6h16M4 12h11M4 18h6"/>'};
+const ICON={search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',home:'<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/>',heart:'<path d="M12 20S3 15 3 8.500A4.500 4.500 0 0 1 12 6a4.500 4.500 0 0 1 9 2.500C21 15 12 20 12 20Z"/>',mark:'<path d="M6 3h12v18l-6-4-6 4z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',sort:'<path d="M4 6h16M4 12h11M4 18h6"/>',play:'<path d="M7 4l13 8-13 8z" fill="currentColor"/>',check:'<path d="m4 12 6 6L20 6"/>',cast:'<path d="M3 8V5h18v14h-7M3 12a7 7 0 0 1 7 7M3 16a3 3 0 0 1 3 3"/>'};
 const icon=n=>`<svg viewBox="0 0 24 24">${ICON[n]}</svg>`;
 // Genres TMDB : [identifiant film, identifiant série]
 const GENRES={Action:[28,10759],Aventure:[12,10759],Animation:[16,16],'Comédie':[35,35],Crime:[80,80],Documentaire:[99,99],Drame:[18,18],Famille:[10751,10751],Fantastique:[14,10765],Horreur:[27,null],'Mystère':[9648,9648],Romance:[10749,null],'Science-fiction':[878,10765],Thriller:[53,null],Guerre:[10752,10768]};
@@ -125,31 +125,33 @@ async function list(){
 const posterEl=(it,src=it.poster)=>src?`<img class="poster" loading="lazy" decoding="async" draggable="false" src="${esc(src)}" alt="${esc(it.title)}" data-a="open" data-id="${it.id}">`:`<div class="poster" data-a="open" data-id="${it.id}">${esc(it.title)}</div>`;
 const inert=h=>h.replace(/ data-a="open" data-id="[^"]*"/,'');
 const meta=(it,min)=>[esc(it.year),it.type==='movie'?'Film':'Série',min?min+' min':'',it.note?'★ '+it.note:''].filter(Boolean).join(' · ');
-const LABEL={seen:it=>has(S.seen,it)?'✓ Vu':'Déjà vu',fav:it=>has(S.fav,it)?'♥ Dans tes favoris':'♡ Ajouter aux favoris',follow:it=>has(S.follow,it)?'✓ Série suivie':'Suivre les épisodes'};
-const actions=(it,see=`<button class="btn pri" data-a="watch" data-id="${it.id}">Voir</button>`)=>`${see}<button class="btn" data-a="cast" data-id="${it.id}">Diffuser</button><button class="btn flat" data-a="seen" data-id="${it.id}">${LABEL.seen(it)}</button>`;
+const LABEL={seen:it=>has(S.seen,it)?'✓ Vu':icon('check')+'Déjà vu',fav:()=>icon('heart')+'Favori',follow:it=>has(S.follow,it)?'✓ Série suivie':'Suivre les épisodes'};
+// Boutons à deux états : la couleur et aria-pressed indiquent si c'est actif.
+const toggler=(name,it,cls='')=>`<button class="btn ${cls} ${has(S[name],it)?'on':''}" aria-pressed="${has(S[name],it)}" data-a="${name}" data-id="${it.id}">${LABEL[name](it)}</button>`;
+const actions=it=>`<button class="btn pri" data-a="watch" data-id="${it.id}">${icon('play')}Voir</button><button class="btn" data-a="cast" data-id="${it.id}">${icon('cast')}Diffuser</button>${toggler('seen',it,'flat')}`;
 // Dans la fiche : un bouton par service à l'adresse vérifiée, et la page TMDB pour le reste.
-const seeEl=it=>{const l=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">Voir sur ${esc(o.n)}</a>`);
- if(!l.length||it.offers.length>l.length)l.push(`<button class="btn ${l.length?'':'pri'}" data-a="tmdb" data-id="${it.id}">${l.length?'Voir les autres offres':'Voir'}</button>`);return l.join('')};
+const seeEl=it=>{const l=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">${icon('play')}Voir sur ${esc(o.n)}</a>`);
+ if(!l.length||it.offers.length>l.length)l.push(`<button class="btn ${l.length?'':'pri'}" data-a="tmdb" data-id="${it.id}">${l.length?'Voir les autres offres':icon('play')+'Voir'}</button>`);return l.join('')};
 const chipBox=it=>`<div class="chips" data-p="${it.id}">${chips(it)}</div>`;
 const card=x=>{const it=keep(x);return `<article class="card">${posterEl(it)}<b>${esc(it.title)}</b><span class="small mut">${meta(it)}</span>${chipBox(it)}${actions(it)}</article>`};
 const grid=a=>`<div class="grid">${a.map(card).join('')}</div>`;
 const skel=(n,c='')=>Array(n).fill(`<div class="card ${c}"><div class="poster sk"></div><div class="sk line"></div><div class="sk line s"></div></div>`).join('');
 const errBox=(e,a,id='')=>`<div class="err" role="alert"><p>${esc(e.message)}</p><div class="stack"><button class="btn" data-a="${a}" data-id="${id}">Réessayer</button>${e.code===401?'<button class="btn flat" data-a="info">Modifier ma clé</button>':''}</div></div>`;
-const foot=()=>`<footer><p><button data-a="help" style="color:inherit;margin:0">Chromecast · Installer Tubio / Aide</button></p><p style="margin-top:28px">Pensé pour tes soirées, en France.</p><p>Données TMDB · Disponibilités <a href="https://www.justwatch.com/fr" target="_blank" rel="noopener">JustWatch</a> via TMDB</p><button data-a="info">Informations et installation</button></footer>`;
+const foot=()=>`<footer><p><button data-a="help" class="mut">Chromecast · Installer Tubio / Aide</button></p><p style="margin-top:28px">Pensé pour tes soirées, en France.</p><p>Données TMDB · Disponibilités <a href="https://www.justwatch.com/fr" target="_blank" rel="noopener">JustWatch</a> via TMDB</p><button data-a="info">Informations et installation</button></footer>`;
 const backup='<div class="row"><button class="btn" data-a="export">Exporter</button><button class="btn" data-a="import">Importer</button></div>';
 const saveBox=`<div class="stack"><p class="small mut">Sauvegarde de tes favoris et de ton historique</p>${backup}</div>`;
 const head=()=>`<header><div class="logo">▶</div><h1>Où regarder ?</h1><button class="round" data-a="focus" aria-label="Rechercher">${icon('search')}</button></header>`;
 const opts=(o,cur)=>o.map(([v,l])=>`<option value="${esc(v)}" ${String(cur)===String(v)?'selected':''}>${esc(l)}</option>`).join('');
 const same=a=>a.map(x=>[x,x]);
 const platOpts=()=>[['','Toutes'],...(S.subs.length?[['mine','Mes abonnements']]:[]),['free','Services gratuits'],...same(Object.keys(PLATFORMS))];
-const controls=()=>{const mine=S.tab!=='explore';return `<div class="field">${icon('search')}<input id="q" type="search" placeholder="Un film, une série…" value="${esc(S.q)}" enterkeyhint="search" aria-label="Rechercher un film ou une série"></div>
+const controls=(extra='')=>{const mine=S.tab!=='explore';return `<div class="field">${icon('search')}<input id="q" type="search" placeholder="Un film, une série…" value="${esc(S.q)}" enterkeyhint="search" aria-label="Rechercher un film ou une série"></div>
 <div class="seg">${[['all','Tout'],['movie','Films'],['tv','Séries']].map(([v,l])=>`<button class="${S.type===v?'on':''}" data-a="type" data-v="${v}">${l}</button>`).join('')}</div>
-<div class="field">${icon('sort')}<select data-c="${mine?'lsort':'sort'}" aria-label="Trier">${mine?opts([['recent','Ajout récent'],['top','Mieux notés'],['new','Nouveautés']],S.lsort):opts([['top','Mieux notés'],['pop','Populaires'],['new','Nouveautés']],S.sort)}</select><span>⌄</span></div>`};
+<div class="tools"><div class="field">${icon('sort')}<select data-c="${mine?'lsort':'sort'}" aria-label="Trier">${mine?opts([['recent','Ajout récent'],['top','Mieux notés'],['new','Nouveautés']],S.lsort):opts([['top','Mieux notés'],['pop','Populaires'],['new','Nouveautés']],S.sort)}</select><span>⌄</span></div>${extra}</div>`};
 
 /* ---------- écrans ---------- */
 let token=0,typing;
 function render(){
- token++;clearTimeout(typing);document.body.classList.toggle('dark',S.tab!=='explore');
+ token++;clearTimeout(typing);
  nav();({explore,foryou,favs,history})[S.tab]();watchCards();
 }
 function refresh(){const y=scrollY;render();scrollTo(0,y)}
@@ -157,11 +159,11 @@ function nav(){$('nav').innerHTML=[['explore','home','Explorer'],['foryou','hear
 const sumf=()=>['Filtres',S.genre,({mine:'Mes abonnements',free:'Services gratuits'})[S.platform]||S.platform].filter(Boolean).join(' · ');
 function explore(){
  const open=$('#filters')?.open;
- app.innerHTML=head()+controls()+`<details id="filters" ${open?'open':''}><summary>${esc(sumf())}</summary><div class="row"><label>Genre<select data-c="genre">${opts([['','Tous'],...same(Object.keys(GENRES))],S.genre)}</select></label><label>Plateforme<select data-c="platform">${opts(platOpts(),S.platform)}</select></label></div><div class="stack"><button class="btn" data-a="subs">Choisir mes abonnements</button></div></details><div id="res"></div>`+foot();
+ app.innerHTML=head()+controls(`<details id="filters" ${open?'open':''}><summary>${esc(sumf())}</summary><div class="row"><label>Genre<select data-c="genre">${opts([['','Tous'],...same(Object.keys(GENRES))],S.genre)}</select></label><label>Plateforme<select data-c="platform">${opts(platOpts(),S.platform)}</select></label></div><div class="stack"><button class="btn" data-a="subs">Choisir mes abonnements</button></div></details>`)+'<div id="res"></div>'+foot();
  restart();
 }
 const restart=()=>{S.page=1;S.res=[];load()};
-const hero=h=>`<article class="card hero">${posterEl(h,h.back||h.poster)}<b>${esc(h.title)}</b><span class="small mut">${meta(h)}</span>${actions(h)}</article>`;
+const hero=h=>`<article class="card hero">${posterEl(h,h.back||h.poster)}${chipBox(h)}<b>${esc(h.title)}</b><span class="small mut">${meta(h)}</span>${actions(h)}</article>`;
 const tail=more=>{const t=$('#tail');if(t)t.innerHTML=more?'<div class="stack"><button class="btn" data-a="more">Voir plus</button></div>':''};
 // Une page de titres. La première page de l'accueil est mémorisée : 6 h en ligne, sans limite si TMDB ne répond pas.
 async function getPage(){
@@ -209,7 +211,7 @@ async function foryou(){
  const bars=`<div class="steps">${[1,2,3].map(n=>`<i class="${n<=S.step?'on':''}"></i>`).join('')}</div><p class="kicker">Étape ${S.step} / 3 · environ 30 secondes</p>`;
  let b='';
  if(S.step===1){
-  b=`<h2>Choisis 5 titres que tu adores.</h2><p class="mut">Films et séries mélangés. Touche tes préférés.</p><p class="green" id="count">${S.picks.length} / 5 coups de cœur</p><div id="picks"><div class="picks">${'<div class="pick"><div class="poster sk"></div></div>'.repeat(9)}</div></div><div class="sticky">${S.redo?'<button class="btn" data-a="cancel">Annuler</button>':''}<button class="btn pri" id="next" data-a="next" ${S.picks.length<5?'disabled':''}>Continuer</button></div>`;
+  b=`<h2>Choisis 5 titres que tu adores.</h2><p class="mut">Films et séries mélangés. Touche tes préférés.</p><p class="green" id="count">${S.picks.length} / 5 coups de cœur</p><div id="picks"><div class="picks">${'<div class="pick"><div class="poster sk"></div><div class="sk line"></div></div>'.repeat(9)}</div></div><div class="sticky">${S.redo?'<button class="btn" data-a="cancel">Annuler</button>':''}<button class="btn pri" id="next" data-a="next" ${S.picks.length<5?'disabled':''}>Continuer</button></div>`;
  }else if(S.step===2)b=`<h2>Quels genres te font fuir ?</h2><p class="mut">Ils seront exclus de tes recommandations. Tu peux n’en cocher aucun.</p><div class="genres">${Object.keys(GENRES).map(g=>`<button class="${S.avoid.includes(g)?'on':''}" data-a="avoid" data-v="${g}">${g}</button>`).join('')}</div><div class="sticky"><button class="btn" data-a="back">Retour</button><button class="btn pri" data-a="next">Continuer</button></div>`;
  else b=`<h2>Ce soir, tu regardes plutôt…</h2><p class="mut">Ce choix aidera à personnaliser tes suggestions.</p><div class="who">${[['Seul','☾'],['En couple','♡'],['En famille','⌂']].map(([w,i])=>`<button class="btn ${S.who===w?'on':''}" data-a="who" data-v="${w}">${i}&ensp;${w}</button>`).join('')}</div><p class="small mut">En famille : priorité aux genres famille et animation. En couple : priorité à la romance et à la comédie.</p><div class="sticky"><button class="btn" data-a="back">Retour</button><button class="btn pri" data-a="finish">Trouver mon prochain titre</button></div>`;
  app.innerHTML=stepHead('Quelques coups de cœur. Des choix qui te ressemblent.')+bars+b;
@@ -296,16 +298,16 @@ const FIELDS=['id','tid','type','title','date','year','note','genres','poster','
 const slim=it=>Object.fromEntries(FIELDS.filter(k=>it[k]!==undefined).map(k=>[k,it[k]]));
 const save=name=>store.set(name,S[name].map(slim));
 let dirty=false;
-function toggle(name,it){const i=S[name].findIndex(x=>x.id===it.id);i<0?S[name].unshift(it):S[name].splice(i,1);save(name);dirty=true;$$(`[data-a="${name}"][data-id="${it.id}"]`).forEach(b=>b.textContent=LABEL[name](it))}
+function toggle(name,it){const i=S[name].findIndex(x=>x.id===it.id);i<0?S[name].unshift(it):S[name].splice(i,1);save(name);dirty=true;$$(`[data-a="${name}"][data-id="${it.id}"]`).forEach(b=>{b.innerHTML=LABEL[name](it);b.classList.toggle('on',has(S[name],it));b.setAttribute('aria-pressed',has(S[name],it))})}
 function visit(it){S.hist=[it,...S.hist.filter(x=>x.id!==it.id)].slice(0,HIST_MAX);save('hist');dirty=true}
 
 /* ---------- fiche et dialogues ---------- */
 let view=0;
-function modal(html,main=''){view++;dlg.innerHTML=html+'<div class="stack closebar">'+main+'<button class="btn flat" data-a="close">Fermer</button></div>';if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+function modal(html,main='',cls=''){view++;dlg.className=cls;dlg.innerHTML=html+'<div class="stack closebar">'+main+'<button class="btn flat" data-a="close">Fermer</button></div>';if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 const FOCUS='autofocus tabindex="-1"';
 function sheet(it){
  visit(it);
- modal(`${inert(posterEl(it))}<h3 ${FOCUS}>${esc(it.title)}</h3><p class="small mut" id="meta">${meta(it)}</p><p>${esc(it.overview||'Pas de résumé en français.')}</p><div id="offers">${offersEl(it)}</div><div class="stack">${it.tid?'<button class="btn" data-a="todet">▶ Bande-annonce et casting</button>':''}${actions(it,`<div class="stack see" id="see">${seeEl(it)}</div>`)}<button class="btn" data-a="fav" data-id="${it.id}">${LABEL.fav(it)}</button>${it.type==='tv'?`<button class="btn" data-a="follow" data-id="${it.id}">${LABEL.follow(it)}</button>`:''}</div><div id="det"></div>`);
+ modal(`<div class="cover">${inert(posterEl(it,it.back||it.poster))}</div><div class="sheet"><h3 ${FOCUS}>${esc(it.title)}</h3><p class="small mut" id="meta">${meta(it)}</p><p>${esc(it.overview||'Pas de résumé en français.')}</p><div id="offers">${offersEl(it)}</div><div class="acts"><div class="see" id="see">${seeEl(it)}</div>${it.tid?'<button class="btn" data-a="todet" aria-label="Bande-annonce et casting">Bande-annonce</button>':''}</div><div class="acts trio">${toggler('fav',it)}${toggler('seen',it)}<button class="btn" data-a="cast" data-id="${it.id}">${icon('cast')}Diffuser</button></div>${it.type==='tv'?`<div class="acts">${toggler('follow',it)}</div>`:''}<div id="det"></div></div>`,'','fiche');
  if(it.tid)key()?fillSheet(it):$('#det').innerHTML='<h3>Bande-annonce et casting</h3><p class="mut">Ajoute ta clé TMDB pour les afficher.</p><div class="stack"><button class="btn" data-a="info">Ajouter ma clé</button></div>';
 }
 const offersEl=it=>!it.offers?'':it.offers.length?[['sub','Avec abonnement'],['free','Gratuit'],['rent','Location ou achat']].map(([k,l])=>{const o=ranked(it).filter(x=>x.k===k);return o.length?`<p class="small mut">${l}</p><div class="chips">${o.map(x=>chip(x)).join('')}</div>`:''}).join(''):'<p class="small mut">Aucune offre en France pour le moment.</p>';
