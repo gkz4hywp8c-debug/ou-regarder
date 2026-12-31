@@ -17,11 +17,11 @@ const FREE={Arte:/^arte$/,'France TV':/^france[. ]?tv$/,'TF1+':/^(my ?tf1|tf1 ?\
 // Recherche d'un titre sur le site officiel. Seules figurent ici les adresses vérifiées sur le site du service ;
 // pour tous les autres, « Voir » garde la page TMDB. Ne rien ajouter sans vérification.
 const SEARCH={Netflix:'https://www.netflix.com/search?q=','Prime Video':'https://www.primevideo.com/search?phrase=','Apple TV':'https://tv.apple.com/fr/search?term='};
-// Sites ajoutés par l'utilisateur : [{ name, host, url }], « {titre} » marquant la place du titre dans url.
-// Sans url, le bouton ouvre une recherche DuckDuckGo limitée à ce site (l'iPhone envoie les adresses Google à l'application Google). Gardés sur l'appareil, jamais dans le code.
+// Sites ajoutés par l'utilisateur : [{ name, host, home, url }], « {titre} » marquant la place du titre dans url.
+// Avec url, le bouton ouvre la recherche du site ; sinon il ouvre le site et copie le titre. Gardés sur l'appareil, jamais dans le code.
 const MAXSITES=5;
 const KNOWN={'netflix.com':'Netflix','primevideo.com':'Prime Video','tv.apple.com':'Apple TV','arte.tv':'Arte','france.tv':'France TV','tf1.fr':'TF1+','m6.fr':'M6+','pluto.tv':'Pluto TV'};
-const siteOk=x=>x&&typeof x.name==='string'&&/^[a-z0-9.-]+\.[a-z0-9-]*[a-z][a-z0-9-]*$/.test(x.host)&&(!x.url||/^https:\/\/[^/]+\/.*\{titre\}/.test(x.url));
+const siteOk=x=>x&&typeof x.name==='string'&&/^[a-z0-9.-]+\.[a-z0-9-]*[a-z][a-z0-9-]*$/.test(x.host)&&(!x.url||/^https:\/\/[^/]+\/.*\{titre\}/.test(x.url))&&(!x.home||/^https:\/\/[^/]+$/.test(x.home));
 const sites=()=>{let l=store.get('sites',null);
  if(!l){const o=store.get('site',null);l=[];try{if(o?.url)l=[{name:o.name,host:new URL(o.url).hostname.replace(/^www\./,''),url:o.url}]}catch{}}
  return Array.isArray(l)?l.filter(siteOk).slice(0,MAXSITES):[]};
@@ -29,13 +29,14 @@ function readSite(v){
  v=v.trim();const w=text(v),known=Object.keys(KNOWN).find(h=>text(KNOWN[h])===w);if(known)v=known;
  let u;try{u=new URL(/^[a-z]+:\/\//i.test(v)?v:'https://'+v)}catch{return null}
  const host=u.hostname.replace(/^www\./,'');if(!/^https?:$/.test(u.protocol)||u.username||u.password||!siteOk({name:'',host}))return null;
- const name=KNOWN[host]||host;
- if(SEARCH[name])return{name,host,url:SEARCH[name]+'{titre}'};
+ const name=KNOWN[host]||host,home='https://'+(KNOWN[host]&&!/^(tv|pluto)\./.test(host)?'www.'+host:u.host);
+ if(SEARCH[name])return{name,host,home,url:SEARCH[name]+'{titre}'};
  // Adresse d'une recherche de « Titanic » : le bouton ouvrira directement la recherche du site.
  const rest=(u.pathname+u.search+u.hash).replace(/([/=])titanic(?=$|[/&#?])/i,'$1{titre}');
- return u.protocol==='https:'&&rest.includes('{titre}')?{name,host,url:u.origin+rest}:{name,host};
+ return u.protocol==='https:'&&rest.includes('{titre}')?{name,host,home,url:u.origin+rest}:{name,host,home};
 }
-const siteUrl=(x,it)=>x.url?x.url.replaceAll('{titre}',()=>encodeURIComponent(it.title)):'https://duckduckgo.com/?kl=fr-fr&q='+encodeURIComponent(`site:${x.host} "${it.title.replace(/"/g,'')}" ${it.year||''}`.trim());
+const siteHome=x=>(x.home||'https://'+x.host)+'/';
+const siteUrl=(x,it)=>x.url?x.url.replaceAll('{titre}',()=>encodeURIComponent(it.title)):siteHome(x);
 const RENAMED={Max:'HBO Max','Apple TV+':'Apple TV'};
 const cleanSubs=a=>{const l=a.map(n=>RENAMED[n]||n);return Object.keys(PLATFORMS).filter(n=>l.includes(n))};
 const MOODS={Chill:['Comédie','Famille','Animation'],'Rire':['Comédie'],Frissons:['Thriller','Horreur','Mystère'],'Émotion':['Drame','Romance'],Aventure:['Action','Aventure','Science-fiction']};
@@ -151,7 +152,8 @@ const actions=it=>`<button class="btn pri" data-a="watch" data-id="${it.id}">${i
 // Dans la fiche : liens directs vérifiés pour les services compatibles, et TMDB pour les autres.
 const seeEl=it=>{const serviceLinks=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">${icon('play')}Voir sur ${esc(o.n)}</a>`);const l=[...serviceLinks];
  if(!serviceLinks.length||(it.offers||[]).length>serviceLinks.length)l.push(`<button class="btn ${l.length?'':'pri'}" data-a="tmdb" data-id="${it.id}">${l.length?'Voir les autres offres':icon('play')+'Voir'}</button>`);
- l.push(...sites().map(x=>`<a class="btn" data-a="go" data-id="${it.id}" href="${esc(siteUrl(x,it))}" target="_blank" rel="noopener">${icon('search')}Chercher sur ${esc(x.name)}</a>`));return l.join('')};
+ const my=sites();l.push(...my.map(x=>`<a class="btn" data-a="go" data-id="${it.id}" ${x.url?'':'data-copy="1"'} href="${esc(siteUrl(x,it))}" target="_blank" rel="noopener">${icon('search')}${x.url?'Chercher sur':'Ouvrir'} ${esc(x.name)}</a>`));
+ if(my.some(x=>!x.url))l.push('<p class="small mut copynote">« Ouvrir » copie aussi le titre : colle-le dans la recherche du site.</p>');return l.join('')};
 const chipBox=it=>`<div class="chips" data-p="${it.id}">${chips(it)}</div>`;
 const card=x=>{const it=keep(x);return `<article class="card">${posterEl(it)}<b>${esc(it.title)}</b><span class="small mut">${meta(it)}</span>${chipBox(it)}${actions(it)}</article>`};
 const grid=a=>`<div class="grid">${a.map(card).join('')}</div>`;
@@ -357,12 +359,22 @@ let draft=[];
 const subBtns=a=>`<div class="genres ok">${a.map(n=>`<button class="${draft.includes(n)?'on':''}" aria-pressed="${draft.includes(n)}" data-a="sub" data-v="${n}">${n}</button>`).join('')}</div>`;
 function subs(){draft=[...S.subs];modal(`<h3 ${FOCUS}>Mes abonnements</h3><p class="mut">Choisis tes services : ils serviront de filtre dans « Explorer » et « Pour toi ». Ton choix est mémorisé.</p>${subBtns(Object.keys(PLATFORMS).filter(n=>!FREE[n]))}<h3>Services gratuits</h3><p class="small mut">Sans abonnement. Certains demandent de créer un compte gratuit.</p>${subBtns(Object.keys(FREE))}`,'<button class="btn pri" data-a="savesubs">Enregistrer</button>')}
 function siteBox(msg=''){const l=sites(),full=l.length>=MAXSITES;
- modal(`<h3 ${FOCUS}>Mes sites</h3><p>Écris juste le nom du site. Un bouton « Chercher sur… » apparaîtra dans la fiche de chaque film et de chaque série.</p>${l.map((x,i)=>`<div class="norow"><span><b>${esc(x.name)}</b></span><a class="btn" href="${esc(siteUrl(x,{title:'Forrest Gump',year:'1994'}))}" target="_blank" rel="noopener" aria-label="Tester ${esc(x.name)}">Tester</a><button class="btn" data-a="delsite" data-v="${i}" aria-label="Retirer ${esc(x.name)}">Retirer</button></div>`).join('')}${full?`<p class="small mut">Tu as atteint ${MAXSITES} sites. Retires-en un pour en ajouter un autre.</p>`:'<label class="gap">Nom du site<input class="text" id="siteurl" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="arte.tv"></label>'}<p class="keymsg" id="sitemsg" role="alert">${esc(msg)}</p><p class="small mut">Le bouton cherche le titre sur ce site avec DuckDuckGo. L’application ne contrôle pas les sites : choisis des services légaux. Ta liste reste sur cet appareil, hors sauvegarde.</p>`,full?'':'<button class="btn pri" data-a="savesite">Ajouter ce site</button>')}
-function saveSite(){const x=readSite($('#siteurl').value),say=m=>$('#sitemsg').textContent=m;
- if(!x)return say('Écris une adresse comme arte.tv, avec un point et sans espace.');
- const l=sites(),i=l.findIndex(o=>o.host===x.host);if(i>=0&&(!x.url||l[i].url===x.url))return say(`${x.name} est déjà dans ta liste.`);
+ modal(`<h3 ${FOCUS}>Mes sites</h3><p>Écris juste le nom du site. Il aura son bouton dans la fiche de chaque film et de chaque série.</p>${l.map((x,i)=>`<div class="norow"><span><b>${esc(x.name)}</b><br><span class="small mut">${x.url?'Recherche automatique':'Titre à coller'}</span></span>${x.url?`<a class="btn" href="${esc(siteUrl(x,{title:'Forrest Gump'}))}" target="_blank" rel="noopener" aria-label="Tester ${esc(x.name)}">Tester</a>`:`<button class="btn pri" data-a="setsite" data-v="${esc(x.host)}" aria-label="Régler ${esc(x.name)}">Régler</button>`}<button class="btn" data-a="delsite" data-v="${i}" aria-label="Retirer ${esc(x.name)}">Retirer</button></div>`).join('')}${full?`<p class="small mut">Tu as atteint ${MAXSITES} sites. Retires-en un pour en ajouter un autre.</p>`:'<label class="gap">Nom du site<input class="text" id="siteurl" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="arte.tv"></label>'}<p class="keymsg" id="sitemsg" role="alert">${esc(msg)}</p><p class="small mut">L’application ne contrôle pas les sites : choisis des services légaux. Ta liste reste sur cet appareil, hors sauvegarde.</p>`,full?'':'<button class="btn pri" data-a="savesite">Ajouter ce site</button>')}
+const sayS=m=>$('#sitemsg').textContent=m;
+function saveSite(){const x=readSite($('#siteurl').value);
+ if(!x)return sayS('Écris une adresse comme arte.tv, avec un point et sans espace.');
+ const l=sites(),i=l.findIndex(o=>o.host===x.host);if(i>=0&&(!x.url||l[i].url===x.url))return sayS(`${x.name} est déjà dans ta liste.`);
  if(i>=0)l[i]=x;else l.push(x);
- if(!store.set('sites',l))return say('Enregistrement impossible sur cet appareil.');siteBox(`✓ ${x.name} est ajouté.`)}
+ if(!store.set('sites',l))return sayS('Enregistrement impossible sur cet appareil.');x.url?siteBox(`✓ ${x.name} est ajouté.`):setSite(x.host)}
+// Réglage guidé : l'adresse d'une recherche de « Titanic » sur le site donne la recherche de tous les titres.
+function setSite(host){const x=sites().find(o=>o.host===host);if(!x)return siteBox();
+ modal(`<h3 ${FOCUS}>Régler ${esc(x.name)}</h3><p>À faire une seule fois, pour que le bouton cherche tout seul le bon titre.</p><p><b>1.</b> Ouvre le site et cherche <b>Titanic</b> dans sa barre de recherche.</p><a class="btn" href="${esc(siteHome(x))}" target="_blank" rel="noopener">Ouvrir ${esc(x.name)}</a><p><b>2.</b> Quand les résultats s’affichent, touche Partager, puis « Copier ».</p><p><b>3.</b> Reviens ici et colle l’adresse.</p><label>Adresse des résultats<input class="text" id="linkurl" data-v="${esc(host)}" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…titanic"></label><p class="keymsg" id="sitemsg" role="alert"></p><div class="stack"><button class="btn" data-a="pastelink">Coller l’adresse copiée</button><button class="btn" data-a="sites">Plus tard</button></div>`,'<button class="btn pri" data-a="savelink">Enregistrer</button>')}
+function saveLink(){const f=$('#linkurl'),host=f.dataset.v,x=f.value.trim()&&readSite(f.value),l=sites(),i=l.findIndex(o=>o.host===host);if(i<0)return siteBox();
+ if(!x)return sayS('Colle d’abord l’adresse de la page de résultats.');
+ const base=h=>h.split('.').slice(-2).join('.');if(base(x.host)!==base(host))return sayS(`Cette adresse n’est pas celle de ${l[i].name}.`);
+ if(!x.url)return sayS('Le mot « Titanic » n’est pas dans cette adresse. Si c’est bien la page de résultats, ce site ne permet pas la recherche automatique : touche « Plus tard ». Son bouton ouvrira le site et copiera le titre.');
+ l[i]={...l[i],url:x.url};if(!store.set('sites',l))return sayS('Enregistrement impossible sur cet appareil.');siteBox(`✓ ${l[i].name} est réglé. Touche « Tester » pour vérifier.`)}
+async function pasteLink(){try{$('#linkurl').value=await navigator.clipboard.readText()}catch{return sayS('Collage refusé par l’iPhone : appuie longuement dans le champ, puis « Coller ».')}saveLink()}
 const mineByDefault=()=>{S.platform=S.plat=S.subs.length?'mine':''};
 async function saveKey(btn){
  const k=$('#key').value.trim().replace(/^bearer\s+/i,''),msg=$('#keymsg'),v=view;
@@ -425,7 +437,7 @@ document.addEventListener('click',e=>{
   // Un seul service possible : on l'ouvre. Plusieurs, ou offres pas encore connues : la fiche permet de choisir.
   watch(){if(!it.tid||!key())return info();if(!it.offers)return sheet(it);const l=included(it);if(l.length>1&&l.some(n=>SEARCH[n]))return sheet(it);if(l.length===1&&SEARCH[l[0]]){visit(it);window.open(direct(it,l[0]),'_blank','noopener')}else A.tmdb()},
   tmdb(){if(!it.tid||!key())return info();visit(it);if(it.offers&&!it.offers.length)modal('<p>Aucune offre française trouvée pour ce titre.</p>');else window.open(tmdbPage(it),'_blank','noopener')},
-  go(){visit(it)},
+  go(){visit(it);if(el.dataset.copy)navigator.clipboard?.writeText(it.title).catch(()=>{})},
   cast:help,help,info,close(){dlg.close()},
   seen(){toggle('seen',it);if(S.tab==='history'&&!dlg.open)refresh();if(S.tab==='foryou'&&S.reco?.id===it.id&&has(S.seen,it))recommend()},
   fav(){toggle('fav',it)},follow(){toggle('follow',it)},
@@ -442,7 +454,7 @@ document.addEventListener('click',e=>{
   undo(){const u=undo.at(-1);if(!u)return;allow(u.id);token++;S.reco=u;showReco();$('#undo').innerHTML=undoEl()},allow(){allow(id);refresh()},moreno(){noMax+=30;loadNo()},
   subs,sub(){const i=draft.indexOf(v);i<0?draft.push(v):draft.splice(i,1);el.classList.toggle('on',i<0);el.setAttribute('aria-pressed',i<0)},
   savesubs(){S.subs=cleanSubs(draft);store.set('subs',S.subs);mineByDefault();S.reco=null;dlg.close();render()},
-  sites(){siteBox()},savesite(){saveSite()},delsite(){const l=sites(),[x]=l.splice(+el.dataset.v,1);store.set('sites',l);siteBox(x?`${x.name} est retiré.`:'')},
+  sites(){siteBox()},savesite(){saveSite()},setsite(){setSite(el.dataset.v)},savelink(){saveLink()},pastelink(){pasteLink()},delsite(){const l=sites(),[x]=l.splice(+el.dataset.v,1);store.set('sites',l);siteBox(x?`${x.name} est retiré.`:'')},
   savekey(){saveKey(el)},export(){exportData()},import(){$('#file').click()}
  };A[a]?.();
 });
@@ -452,7 +464,7 @@ document.addEventListener('toggle',e=>{if(e.target.id!=='nobox')return;noOpen=e.
 $('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importData(f)});
 document.addEventListener('change',e=>{const c=e.target.dataset.c;if(!c)return;S[c]=e.target.value;if(['mood','time','plat'].includes(c))recommend();else if(S.tab==='explore'){$('summary').textContent=sumf();restart()}else refresh()});
 document.addEventListener('input',e=>{if(e.target.id!=='q')return;S.q=e.target.value;clearTimeout(typing);typing=setTimeout(()=>{if(!$('#q'))return;if(S.tab==='explore')restart();else{const p=$('#q').selectionStart;render();$('#q').focus();try{$('#q').setSelectionRange(p,p)}catch{}}},350)});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='q')e.target.blur();if(e.key==='Enter'&&e.target.id==='key')$('[data-a="savekey"]').click();if(e.key==='Enter'&&e.target.id==='siteurl')$('[data-a="savesite"]').click()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='q')e.target.blur();if(e.key==='Enter'&&e.target.id==='key')$('[data-a="savekey"]').click();if(e.key==='Enter'&&e.target.id==='siteurl')$('[data-a="savesite"]').click();if(e.key==='Enter'&&e.target.id==='linkurl')$('[data-a="savelink"]').click()});
 // Image introuvable : on affiche le titre à la place d'une icône cassée.
 document.addEventListener('error',e=>{const i=e.target;if(i.tagName!=='IMG')return;if(i.classList.contains('poster')){const d=document.createElement('div');d.className='poster';Object.assign(d.dataset,i.dataset);d.textContent=i.alt;i.replaceWith(d)}else if(i.closest('.people'))i.replaceWith(document.createElement('i'));else i.remove()},true);
 

@@ -104,3 +104,5 @@ dialog.fiche .btn:not(.pri):not(.on):not([data-a=detail]){background:#fff;box-sh
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .gap{margin-top:12px}
 .norow b{overflow-wrap:anywhere}
+.copynote{flex:1 1 100%;text-align:center}
+.norow .btn.pri{background:var(--pink)}
