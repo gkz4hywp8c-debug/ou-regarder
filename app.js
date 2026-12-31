@@ -40,6 +40,10 @@ function readSite(v){
  return u.protocol==='https:'&&rest.includes('{titre}')?{name,host,home,url:u.origin+rest}:{name,host,home};
 }
 const siteHome=x=>(x.home||'https://'+x.host)+'/';
+const monflixConfig=()=>store.get('monflix',null);
+const monflixUrl=it=>{const c=monflixConfig();if(!c?.url||!it?.tid)return '';
+ return c.url.replaceAll('{id}',encodeURIComponent(String(it.tid))).replaceAll('{type}',encodeURIComponent(it.type)).replaceAll('{titre}',encodeURIComponent(it.title));
+};
 const siteUrl=(x,it)=>x.url?x.url.replaceAll('{titre}',()=>encodeURIComponent(it.title)):siteHome(x);
 const RENAMED={Max:'HBO Max','Apple TV+':'Apple TV'};
 const cleanSubs=a=>{const l=a.map(n=>RENAMED[n]||n);return Object.keys(PLATFORMS).filter(n=>l.includes(n))};
@@ -157,6 +161,8 @@ const actions=it=>`<button class="btn pri" data-a="watch" data-id="${it.id}">${i
 const seeEl=it=>{const serviceLinks=ranked(it).filter(o=>o.k!=='rent'&&SEARCH[o.n]).map(o=>`<a class="btn pri" data-a="go" data-id="${it.id}" href="${esc(direct(it,o.n))}" target="_blank" rel="noopener">${icon('play')}Voir sur ${esc(o.n)}</a>`);const l=[...serviceLinks];
  if(!serviceLinks.length||(it.offers||[]).length>serviceLinks.length)l.push(`<button class="btn ${l.length?'':'pri'}" data-a="tmdb" data-id="${it.id}">${l.length?'Voir les autres offres':icon('play')+'Voir'}</button>`);
  const my=sites();l.push(...my.map(x=>`<a class="btn" data-a="go" data-id="${it.id}" ${x.url?'':'data-copy="1"'} href="${esc(siteUrl(x,it))}" target="_blank" rel="noopener">${icon('search')}${x.url?'Chercher sur':'Ouvrir'} ${esc(x.name)}</a>`));
+ const mf=monflixUrl(it);
+ l.push(mf?'<a class="btn pri" data-a="monflix" data-id="'+it.id+'" href="'+esc(mf)+'" target="_blank" rel="noopener">'+icon('play')+'Regarder sur Monflix</a>':'<button class="btn" data-a="monflixsetup" data-id="'+it.id+'">'+icon('play')+'Configurer Monflix</button>');
  if(my.some(x=>!x.url))l.push('<p class="small mut copynote">« Ouvrir » copie aussi le titre : colle-le dans la recherche du site.</p>');return l.join('')};
 const chipBox=it=>`<div class="chips" data-p="${it.id}">${chips(it)}</div>`;
 const card=x=>{const it=keep(x);return `<article class="card">${posterEl(it)}<b>${esc(it.title)}</b><span class="small mut">${meta(it)}</span>${chipBox(it)}${actions(it)}</article>`};
@@ -358,10 +364,23 @@ async function fillSheet(it){
  }catch(e){if(v===view&&dlg.open)box.innerHTML='<h3>Bande-annonce et casting</h3>'+errBox(e,'detail',it.id)}
 }
 const help=()=>modal(`<h3 ${FOCUS}>Diffuser sur la télé</h3><p>1. Ouvre le titre avec « Voir », puis lance-le dans l’application officielle de la plateforme.</p><p>2. Touche le bouton Cast (Chromecast) ou AirPlay de cette application.</p><p class="mut">Tubio est une application iPhone de diffusion vers Chromecast, disponible sur l’App Store.</p>`);
-const info=()=>modal(`<h3 ${FOCUS}>Informations et installation</h3><p>Sur iPhone : Safari → Partager → « Sur l’écran d’accueil ».</p><p>Colle ta clé TMDB (gratuite, sur themoviedb.org → Paramètres → API). Elle reste sur cet appareil.</p><input class="text" id="key" type="password" value="${esc(key())}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Clé ou jeton TMDB" aria-label="Clé ou jeton TMDB"><p class="keymsg" id="keymsg" role="alert"></p><div class="stack"><button class="btn pri" data-a="savekey">Enregistrer</button></div><h3>Mes abonnements</h3><p class="mut">${S.subs.length?esc(S.subs.join(', ')):'Aucun abonnement choisi.'}</p><div class="stack"><button class="btn" data-a="subs">Choisir mes abonnements</button></div><h3>Mes sites</h3><p class="mut">${sites().length?esc(sites().map(x=>x.name).join(', ')):'Écris le nom d’un site : il aura son bouton dans chaque fiche.'}</p><div class="stack"><button class="btn" data-a="sites">${sites().length?'Gérer mes sites':'Ajouter un site'}</button></div><h3>Sauvegarde</h3><p class="mut">Favoris, historique, séries suivies, goûts et abonnements. Ta clé TMDB n’est jamais incluse.</p>${backup}`);
+const info=()=>modal(`<h3 ${FOCUS}>Informations et installation</h3><p>Sur iPhone : Safari → Partager → « Sur l’écran d’accueil ».</p><p>Colle ta clé TMDB (gratuite, sur themoviedb.org → Paramètres → API). Elle reste sur cet appareil.</p><input class="text" id="key" type="password" value="${esc(key())}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Clé ou jeton TMDB" aria-label="Clé ou jeton TMDB"><p class="keymsg" id="keymsg" role="alert"></p><div class="stack"><button class="btn pri" data-a="savekey">Enregistrer</button></div><h3>Monflix</h3><p class="mut">Configure l'adresse du lecteur Monflix pour ouvrir le lecteur associé à chaque titre.</p><div class="stack"><button class="btn" data-a="monflixsetup">Configurer le lecteur Monflix</button></div><h3>Mes abonnements</h3><p class="mut">${S.subs.length?esc(S.subs.join(', ')):'Aucun abonnement choisi.'}</p><div class="stack"><button class="btn" data-a="subs">Choisir mes abonnements</button></div><h3>Mes sites</h3><p class="mut">${sites().length?esc(sites().map(x=>x.name).join(', ')):'Écris le nom d’un site : il aura son bouton dans chaque fiche.'}</p><div class="stack"><button class="btn" data-a="sites">${sites().length?'Gérer mes sites':'Ajouter un site'}</button></div><h3>Sauvegarde</h3><p class="mut">Favoris, historique, séries suivies, goûts et abonnements. Ta clé TMDB n’est jamais incluse.</p>${backup}`);
 let draft=[];
 const subBtns=a=>`<div class="genres ok">${a.map(n=>`<button class="${draft.includes(n)?'on':''}" aria-pressed="${draft.includes(n)}" data-a="sub" data-v="${n}">${n}</button>`).join('')}</div>`;
 function subs(){draft=[...S.subs];modal(`<h3 ${FOCUS}>Mes abonnements</h3><p class="mut">Choisis tes services : ils serviront de filtre dans « Explorer » et « Pour toi ». Ton choix est mémorisé.</p>${subBtns(Object.keys(PLATFORMS).filter(n=>!FREE[n]))}<h3>Services gratuits</h3><p class="small mut">Sans abonnement. Certains demandent de créer un compte gratuit.</p>${subBtns(Object.keys(FREE))}`,'<button class="btn pri" data-a="savesubs">Enregistrer</button>')}
+let monflixEditingId=null;
+function monflixBox(it){
+ const current=monflixConfig()?.url||'';
+ const preview=it?.tid?monflixUrl(it):'';
+ modal(`<h3 ${FOCUS}>Lecteur Monflix</h3><p>Colle l'adresse du lecteur. Elle doit contenir au moins une variable :</p><p><b>{id}</b> = identifiant TMDB, <b>{type}</b> = movie ou tv, <b>{titre}</b> = titre encodé.</p><label>URL du lecteur<input class="text" id="monflixurl" value="${esc(current)}" placeholder="https://…/{type}/{id}" autocapitalize="off" autocomplete="off"></label><p class="small mut">${preview?'Exemple : '+esc(preview):'Le lien du titre apparaîtra ici après configuration.'}</p><p class="small mut">Enregistré uniquement sur cet appareil.</p>`,'<button class="btn pri" data-a="savemonflix">Enregistrer</button>');
+}
+function saveMonflix(){
+ const u=$('#monflixurl')?.value.trim()||'';
+ let ok=false;try{const x=new URL(u);ok=x.protocol==='https:'&&!x.username&&!x.password&&/\\{(?:id|type|titre)\\}/.test(u)}catch{}
+ if(!ok){const p=document.createElement('p');p.className='keymsg';p.textContent='URL HTTPS requise avec {id}, {type} ou {titre}.';$('#monflixurl')?.after(p);return}
+ if(!store.set('monflix',{url:u}))return;
+ const it=S.items[monflixEditingId];dlg.close();if(it)sheet(it);
+}
 function siteBox(msg=''){const l=sites(),full=l.length>=MAXSITES;
  modal(`<h3 ${FOCUS}>Mes sites</h3><p>Écris juste le nom du site. Il aura son bouton dans la fiche de chaque film et de chaque série.</p>${l.map((x,i)=>`<div class="norow"><span><b>${esc(x.name)}</b><br><span class="small mut">${x.url?'Recherche automatique':'Titre à coller'}</span></span>${x.url?`<a class="btn" href="${esc(siteUrl(x,{title:'Forrest Gump'}))}" target="_blank" rel="noopener" aria-label="Tester ${esc(x.name)}">Tester</a>`:`<button class="btn pri" data-a="setsite" data-v="${esc(x.host)}" aria-label="Régler ${esc(x.name)}">Régler</button>`}<button class="btn" data-a="delsite" data-v="${i}" aria-label="Retirer ${esc(x.name)}">Retirer</button></div>`).join('')}${full?`<p class="small mut">Tu as atteint ${MAXSITES} sites. Retires-en un pour en ajouter un autre.</p>`:'<label class="gap">Nom du site<input class="text" id="siteurl" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="arte.tv"></label>'}<p class="keymsg" id="sitemsg" role="alert">${esc(msg)}</p><p class="small mut">L’application ne contrôle pas les sites : choisis des services légaux. Ta liste reste sur cet appareil, hors sauvegarde.</p>`,full?'':'<button class="btn pri" data-a="savesite">Ajouter ce site</button>')}
 const sayS=m=>$('#sitemsg').textContent=m;
@@ -442,6 +461,9 @@ document.addEventListener('click',e=>{
   watch(){if(!it.tid||!key())return info();if(!it.offers)return sheet(it);const l=included(it);if(l.length>1&&l.some(n=>SEARCH[n]))return sheet(it);if(l.length===1&&SEARCH[l[0]]){visit(it);window.open(direct(it,l[0]),'_blank','noopener')}else A.tmdb()},
   tmdb(){if(!it.tid||!key())return info();visit(it);if(it.offers&&!it.offers.length)modal('<p>Aucune offre française trouvée pour ce titre.</p>');else window.open(tmdbPage(it),'_blank','noopener')},
   go(){visit(it);if(el.dataset.copy)navigator.clipboard?.writeText(it.title).catch(()=>{})},
+  monflix(){visit(it);const u=monflixUrl(it);if(u)window.open(u,'_blank','noopener');else{monflixEditingId=it?.id||null;monflixBox(it)}},
+  monflixsetup(){monflixEditingId=it?.id||null;monflixBox(it)},
+  savemonflix(){saveMonflix()},
   cast:help,help,info,close(){dlg.close()},
   seen(){toggle('seen',it);if(S.tab==='history'&&!dlg.open)refresh();if(S.tab==='foryou'&&S.reco?.id===it.id&&has(S.seen,it))recommend()},
   fav(){toggle('fav',it)},follow(){toggle('follow',it)},
